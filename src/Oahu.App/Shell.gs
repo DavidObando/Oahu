@@ -102,19 +102,15 @@ partial class Shell : Cell, IUserPrompts {
         vm.Ui.Post = (action Action) -> {
             let _ = w.Post(action)
         }
-        // OAHU_UI_THEME=deck|daylight overrides the saved choice (handy for reviews).
-        let envTheme = Environment.GetEnvironmentVariable("OAHU_UI_THEME")
-        if envTheme != nil && envTheme.Equals("daylight", StringComparison.OrdinalIgnoreCase) {
+        // OAHU_UI_THEME=deck|daylight|unit01|unit02|mono overrides the saved choice (handy for reviews).
+        if let parsed = Palettes.ParseTheme(Environment.GetEnvironmentVariable("OAHU_UI_THEME")) {
             followSystem = false
-            choice = ThemeChoice.Daylight
-            themeOverridden = true
-        } else if envTheme != nil && envTheme.Equals("deck", StringComparison.OrdinalIgnoreCase) {
-            followSystem = false
-            choice = ThemeChoice.Deck
+            choice = parsed
             themeOverridden = true
         } else {
             RestoreTheme()
         }
+        Ui.BilingualTags = vm.BilingualTagsPreference
         if SnapshotMode || ReducedMotion {
             Ui.TransitionMs = 0.0
         }
@@ -142,9 +138,11 @@ partial class Shell : Cell, IUserPrompts {
 
     private func RestoreTheme() {
         let saved = vm.ThemePreference
-        followSystem = saved != "deck" && saved != "daylight"
-        if !followSystem {
-            choice = if saved == "daylight" { ThemeChoice.Daylight } else { ThemeChoice.Deck }
+        if let parsed = Palettes.ParseTheme(saved) {
+            followSystem = false
+            choice = parsed
+        } else {
+            followSystem = true
         }
     }
 
@@ -156,8 +154,9 @@ partial class Shell : Cell, IUserPrompts {
         if followSystem {
             choice = if prefs.Theme == SystemTheme.Light { ThemeChoice.Daylight } else { ThemeChoice.Deck }
         }
+        Ui.BilingualTags = vm.BilingualTagsPreference
         let hc = forceContrast || (prefs.HighContrast ?? false)
-        p = if choice == ThemeChoice.Daylight { Palettes.Daylight(hc) } else { Palettes.Deck(hc) }
+        p = Palettes.For(choice, hc)
         w.Theme = Palettes.BuildTheme(p, fonts)
         w.FrameTheme = if p.Dark { SystemTheme.Dark } else { SystemTheme.Light }
     }
@@ -171,7 +170,7 @@ partial class Shell : Cell, IUserPrompts {
         }
     }
 
-    private func ThemeName(t ThemeChoice) string -> if t == ThemeChoice.Daylight { "daylight" } else { "deck" }
+    private func ThemeName(t ThemeChoice) string -> Palettes.ThemeId(t)
 
     /// Close policy: a running download is cancelled (and waited for) first.
     func OnWindowClosing() bool {
@@ -356,9 +355,11 @@ partial class Shell : Cell, IUserPrompts {
         if signedIn {
             right.Add(Ui.Btn(p, "Refresh", () -> library.Refresh(), BtnKind.Ghost, !library.CanRefresh || vm.IsBusy, Icons.Refresh))
         }
+        let darkChoice = if choice == ThemeChoice.Daylight { ThemeChoice.Deck } else { choice }
+        let darkId = ThemeName(darkChoice)
         right.Add(Ui.VDivider(p, 28.0))
-        right.Add(Ui.Segmented(p, []string{"deck", "daylight"}, []string{"Deck", "Daylight"}, ThemeName(choice), (id string) -> {
-            SetTheme(if id == "daylight" { ThemeChoice.Daylight } else { ThemeChoice.Deck }, false)
+        right.Add(Ui.Segmented(p, []string{darkId, "daylight"}, []string{Palettes.ThemeLabel(darkChoice), "Daylight"}, ThemeName(choice), (id string) -> {
+            SetTheme(Palettes.ParseTheme(id) ?? ThemeChoice.Deck, false)
         }))
         right.Add(Ui.VDivider(p, 28.0))
         if signedIn {
@@ -392,17 +393,8 @@ partial class Shell : Cell, IUserPrompts {
             BorderColor: Edges[Color]{Bottom: p.LineStrong},
             Padding: Edges{Right: 16.0},
             Gap: 16.0,
-            Row{
-                Width: 92.0,
-                Height: Length.Percent(100.0),
-                AlignItems: AlignItems.Center,
-                JustifyContent: JustifyContent.Center,
-                FlexShrink: 0.0,
-                BackgroundColor: p.Bg,
-                BorderWidth: Edges{Right: 1.0},
-                BorderColor: Edges[Color]{Right: p.Line},
-                Ui.Display("Oahu", p.Accent, 26.0),
-            },
+            Ui.Scanlines(p),
+            Ui.UnitBadge(p, "01", "Oahu", "AUDIO", 96.0),
             Column{
                 Gap: 3.0,
                 FlexShrink: 0.0,
@@ -476,7 +468,7 @@ partial class Shell : Cell, IUserPrompts {
 
     private func NavRail() Blob {
         let rail = Column{
-            Width: 92.0,
+            Width: 96.0,
             FlexShrink: 0.0,
             BackgroundColor: p.Bg,
             BorderWidth: Edges{Right: 1.0},
@@ -485,22 +477,22 @@ partial class Shell : Cell, IUserPrompts {
             Gap: 2.0,
             AccessibilityName: "Sections",
         }
-        rail.Add(NavItem("library", "Library", Icons.Library, if library.Books.Count > 0 { library.Books.Count.ToString() } else { nil }))
-        rail.Add(NavItem("downloads", "Downloads", Icons.Download, if downloads.QueuedCount > 0 { downloads.QueuedCount.ToString() } else { nil }))
+        rail.Add(NavItem("library", "01", "Library", Icons.Library, if library.Books.Count > 0 { library.Books.Count.ToString() } else { nil }))
+        rail.Add(NavItem("downloads", "02", "Downloads", Icons.Download, if downloads.QueuedCount > 0 { downloads.QueuedCount.ToString() } else { nil }))
         rail.Add(Ui.Spacer())
-        rail.Add(NavItem("settings", "Settings", Icons.Settings, nil))
-        rail.Add(NavItem("about", "About", Icons.About, nil))
+        rail.Add(NavItem("settings", "03", "Settings", Icons.Settings, nil))
+        rail.Add(NavItem("about", "04", "About", Icons.About, nil))
         rail.Add(Container{Height: 8.0})
         return rail
     }
 
-    private func NavItem(id string, label string, icon VectorPath, badge string?) Blob {
+    private func NavItem(id string, index string, label string, icon VectorPath, badge string?) Blob {
         let active = page == id
         let fg = if active { p.Accent } else { p.Muted }
         let item = Button{
             Key: id,
             OnClick: () -> Go(id),
-            Height: 64.0,
+            Height: 66.0,
             Width: Length.Percent(100.0),
             AlignItems: AlignItems.Center,
             JustifyContent: JustifyContent.Center,
@@ -513,6 +505,16 @@ partial class Shell : Cell, IUserPrompts {
             FocusStyle: Style{OutlineWidth: 2.0, OutlineOffset: -2.0, OutlineColor: p.Accent},
             Cursor: Cursor.Pointer,
             AccessibilityName: if let b = badge { "${label}, ${b}" } else { label },
+            Text{
+                Position: PositionType.Absolute,
+                Top: 5.0,
+                Left: 8.0,
+                Content: index,
+                FontFamily: Fonts.Mono,
+                FontSize: 9.5,
+                Color: if active { p.Accent } else { p.Disabled },
+                TextWrap: TextWrap.NoWrap,
+            },
             Ui.Icon(icon, 22.0, fg),
             Ui.Caps(label, if active { p.Ink } else { p.Muted }, 12.0, if active { 600.0 } else { 500.0 }),
         }
@@ -618,8 +620,8 @@ partial class Shell : Cell, IUserPrompts {
         }
         let stack = Column{
             Position: PositionType.Absolute,
-            Right: 16.0,
-            Bottom: 64.0,
+            Right: 20.0,
+            Top: 72.0,
             Width: 360.0,
             Gap: 8.0,
         }
@@ -679,7 +681,7 @@ partial class Shell : Cell, IUserPrompts {
     private func BusyOverlay() Blob {
         return Scrim(Container{
             Width: 420.0,
-            Ui.Panel(p, "Working", nil, Column{
+            Ui.Panel(p, "Working", "System", Column{
                 Padding: 20.0,
                 Gap: 14.0,
                 Accessibility: Accessibility{Role: AccessibilityRole.Status, Name: vm.StatusMessage},
@@ -696,13 +698,13 @@ partial class Shell : Cell, IUserPrompts {
                         SweepProps{P: p, Key: "busy-sweep"}
                     },
                 },
-            }),
+            }, nil, false, nil, "00", "稼働", true),
         })
     }
 }
 
-/// Indeterminate progress: a slow segment sweep. Mounted only when the OS
-/// allows motion; reduced motion shows the static hatched bar instead.
+/// Indeterminate progress: a slow segment sweep with phosphor bloom. Mounted only
+/// when the OS allows motion; reduced motion shows the static hatched bar instead.
 data struct SweepProps {
     var P Palette
     var Key string?
@@ -722,6 +724,7 @@ class SweepBar : Cell[SweepProps] {
     protected override func Build() Blob {
         let p = Props.P
         let at = phase
+        let glow = Ui.GlowEnabled(p)
         return Shape{
             Height: 12.0,
             Flex: 1.0,
@@ -732,11 +735,45 @@ class SweepBar : Cell[SweepProps] {
                 for i in 0 ... segments {
                     let d = at - 3 - i
                     let lit = d >= 0 && d < 4
-                    painter.Fill = Paint(if lit { p.Accent.WithAlpha(1.0 - float64(d) * 0.2) } else { p.Surface2 })
+                    if lit {
+                        let a = 1.0 - float64(d) * 0.22
+                        if glow {
+                            painter.Fill = Paint(p.Accent.WithAlpha(a * 0.22))
+                            painter.Rect(float64(i) * (w + gap) - 1.0, -1.5, w + 2.0, size.Height + 3.0)
+                        }
+                        painter.Fill = Paint(if d == 0 { Color.Lerp(p.Accent, Color.Hex(0xFFFFFF), 0.3) } else { p.Accent.WithAlpha(a) })
+                    } else {
+                        painter.Fill = Paint(p.Surface2)
+                    }
                     painter.Rect(float64(i) * (w + gap), 0.0, w, size.Height)
                 }
             },
             AccessibilityName: "In progress",
         }
     }
+}
+
+/// Live animated Evangelion phase oscilloscope for active downloads.
+data struct WaveformProps {
+    var P Palette
+    var Progress float64
+    var Active bool
+    var Height float64
+    var Key string?
+}
+
+func operator implicit(value WaveformProps) Blob -> Cell.Mount[WaveformProps, WaveformCell](value, value.Key)
+
+class WaveformCell : Cell[WaveformProps] {
+    private var phase int32 = 0
+
+    protected override func Mounted() {
+        let _ = Every(120.0, () -> {
+            if Props.Active {
+                phase = (phase + 1) % 180
+            }
+        })
+    }
+
+    protected override func Build() Blob -> Ui.Waveform(Props.P, Props.Progress, Props.Active, phase, Props.Height)
 }
