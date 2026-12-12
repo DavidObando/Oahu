@@ -21,11 +21,15 @@ Oahu is an Audible downloader app for Windows, macOS, and Linux. Forked from [au
 
 Oahu ships two independent front-ends — a graphical app and a terminal app — both built on the same core libraries.
 
-### GUI (Avalonia)
+### Desktop app (`Oahu`)
 
 ![](docs/oahu-gui.png?raw=true)
 
-The cross-platform desktop app (`Oahu.App`) provides a traditional graphical interface for browsing your library, queuing downloads, and monitoring progress.
+The desktop app (`Oahu.App`) is built with [Goo](https://github.com/obselate/goo), a GPU-rendered UI
+library written in G#. Browse and filter your library, check titles to queue them, and watch each
+download, decryption and export in the Downloads view. A setup wizard signs you in to Audible. The
+app has a dark ("Deck") and a light ("Daylight") theme that follow the system by default, and it
+honours the system's high-contrast and reduced-motion settings.
 
 ### CLI + TUI (`oahu-cli`)
 
@@ -100,18 +104,30 @@ winget install DavidObando.Oahu
 ```
 
 ## Dependencies
-Oahu will run on Windows 64bit, macOS, or Linux. Minimum Windows version is 7. Minimum macOS version is 13 (Ventura).
+
+| | Desktop app (`Oahu`) | CLI/TUI (`oahu-cli`) |
+|---|---|---|
+| macOS | 14 (Sonoma) or later, Apple silicon | Apple silicon and Intel |
+| Windows | 64-bit (x64) | x64 and ARM64 |
+| Linux | x64 with a Wayland session (no X11) | x64 and ARM64 |
+
+The desktop app draws with Vulkan (MoltenVK on macOS), so it needs a GPU driver with Vulkan support.
+On Intel Macs and Linux ARM64 the release packages contain `oahu-cli` only. The Windows ARM64 build
+of the desktop app is produced but not tested.
 
 ### Building from source
 
-The repository ships a cross-platform Avalonia GUI client and a CLI/TUI client (Windows, macOS, Linux).
+The repository ships the Goo desktop app and a CLI/TUI client.
 
 ```bash
 # Build the full solution
 dotnet build Oahu.slnx
 
-# Run the Avalonia app
+# Run the desktop app
 dotnet run --project src/Oahu.App/Oahu.App.gsproj
+
+# Render every desktop screen to PNG with sample data (developer aid; uses a temporary data folder)
+OAHU_UI_SNAPSHOT_DIR=/tmp/oahu-snapshots dotnet run --project src/Oahu.App/Oahu.App.gsproj
 
 # Run the CLI (launches TUI by default)
 dotnet run --project src/Oahu.Cli/Oahu.Cli.gsproj
@@ -122,10 +138,6 @@ dotnet run --project src/Oahu.Cli/Oahu.Cli.gsproj -- library list --json
 # Publish for macOS (Apple Silicon)
 dotnet publish src/Oahu.App/Oahu.App.gsproj \
   -r osx-arm64 -c Release --self-contained
-
-# Publish for macOS (Intel)
-dotnet publish src/Oahu.App/Oahu.App.gsproj \
-  -r osx-x64 -c Release --self-contained
 
 # Publish for Windows
 dotnet publish src/Oahu.App/Oahu.App.gsproj \
@@ -141,13 +153,14 @@ dotnet publish src/Oahu.App/Oahu.App.gsproj \
 Platform-specific build scripts are provided in the `build/` directory:
 
 ```bash
-# macOS — creates .app bundle + DMG (with optional code signing and notarization)
+# macOS — creates .app bundle + DMG (with optional code signing and notarization);
+# --runtime osx-x64 builds an oahu-cli-only tarball
 ./build/build-macos.sh
 
-# Windows — publishes Avalonia app (with optional Inno Setup installer)
+# Windows — publishes the desktop app and oahu-cli (with optional Inno Setup installer)
 ./build/build-windows.ps1
 
-# Linux — publishes Avalonia app and creates tarball
+# Linux — publishes the desktop app (x64) and oahu-cli, and creates a tarball
 ./build/build-linux.sh
 ```
 
@@ -162,8 +175,8 @@ The solution is organized into 11 projects:
 | `Oahu.Data` | Foundation | EF Core + SQLite database (entities, migrations) |
 | `Oahu.Core` | Decrypt, Foundation, Data | Core business logic (Audible API, auth, library, download/decrypt) |
 | `Oahu.SystemManagement` | Foundation | Platform-specific hardware ID providers (Windows, macOS, Linux) |
-| `Oahu.UI` | Foundation, Data, Core | Avalonia MVVM ViewModels + Views |
-| `Oahu.App` | Foundation, Data, Core, UI, SystemManagement | GUI application entry point (Avalonia) |
+| `Oahu.Presentation` | Foundation, Data, Core | Desktop view models and the backend port, free of UI framework code — fully testable |
+| `Oahu.App` | Foundation, Data, Core, Presentation, SystemManagement | Desktop app (Goo): window, pages, Deck theme, snapshot mode |
 | `Oahu.Cli.App` | Foundation, Data, Core, SystemManagement | CLI use-case layer (auth, library, queue, jobs, config) — headless, fully testable |
 | `Oahu.Cli.Tui` | Cli.App | TUI design system over Spectre.Console (widgets, screens, themes, keymap) |
 | `Oahu.Cli.Server` | Cli.App | MCP + loopback HTTP/SSE server for AI hosts and local tooling |
