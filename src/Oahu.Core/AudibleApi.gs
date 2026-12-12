@@ -598,11 +598,12 @@ internal class AudibleApi : IAudibleApi {
             let content = await response.Content.ReadAsByteArrayAsync()
             return content
         } catch (exc Exception) {
+            // Fall through so the response is disposed (gsharp#6476: a catch that exits after an await skips this try's finally).
             Log(1, this, () -> exc.Summary())
-            return nil
         } finally {
             response?.Dispose()
         }
+        return nil
     }
 
     private func SignRequest(request HttpRequestMessage) {

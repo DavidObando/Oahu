@@ -45,6 +45,9 @@ class Program {
                 }
             )
             let root = RootCommandFactory.Create(() -> loggerFactory)
+            // gsharp#6476: a catch that exits after an await skips this try's finally;
+            // the catches set the exit code and fall through instead of returning.
+            var failureCode int32? = nil
             try {
                 let parseResult = root.Parse(args)
                 let rewriteCode = ParseErrorRewriter.RewriteIfNeeded(parseResult, CliEnvironment.Error)
@@ -54,7 +57,7 @@ class Program {
                 return await parseResult.InvokeAsync().ConfigureAwait(false)
             } catch (OperationCanceledException) {
                 // Ctrl+C in command mode (per §10): exit code 130.
-                return ExitCodes.Cancelled
+                failureCode = ExitCodes.Cancelled
             } catch (ex Exception) {
                 // Last-resort: never let an exception escape uncaught.
                 try {
@@ -66,10 +69,11 @@ class Program {
                     // ignore secondary failures
 
                 }
-                return ExitCodes.GenericFailure
+                failureCode = ExitCodes.GenericFailure
             } finally {
                 CliEnvironment.RunRestore()
             }
+            return failureCode ?? ExitCodes.GenericFailure
         }
 
         private func ResolveMinLogLevel(args[]string) LogLevel {
