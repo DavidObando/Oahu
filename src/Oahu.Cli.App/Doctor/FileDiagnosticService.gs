@@ -61,7 +61,7 @@ class FileDiagnosticService {
     private func ResolveKey(options FileDiagnosticOptions)(Check DoctorCheck, Key string?, Iv string?) {
         // If key/IV explicitly provided, validate format
         if !string.IsNullOrWhiteSpace(options.Key) && !string.IsNullOrWhiteSpace(options.Iv) {
-            if options.Key!!.Length != 32 || !options.Key!!.All(char.IsAsciiHexDigit) {
+            if options.Key.Length != 32 || !options.Key.All(char.IsAsciiHexDigit) {
                 return (
                     DoctorCheck(
                         "key-resolve",
@@ -168,10 +168,10 @@ class FileDiagnosticService {
                     "key-resolve",
                     "Decryption key resolved",
                     DoctorSeverity.Ok,
-                    "Loaded from database for ASIN '$asin'. Key=${key!![..8]}..."
+                    "Loaded from database for ASIN '$asin'. Key=${key[..8]}..."
                 ),
-                key!!,
-                iv!!
+                key,
+                iv
             )
         } catch (ex Exception) {
             return (
@@ -320,7 +320,7 @@ class FileDiagnosticService {
                 let sw = Stopwatch.StartNew()
                 var lastProgress = TimeSpan.Zero
                 var lastSpeed float64 = 0.0
-                let outputStream = File.Create(outputPath!!)
+                let outputStream = File.Create(outputPath)
                 let operation = aaxFile.ConvertToMp4aAsync(outputStream)
                 operation.ConversionProgressUpdate += (_ object?, e ConversionProgressEventArgs) -> {
                     lastProgress = e.ProcessPosition
@@ -329,7 +329,7 @@ class FileDiagnosticService {
                 try {
                     await operation
                 } catch (OperationCanceledException) {
-                    TryCleanup(outputPath!!)
+                    TryCleanup(outputPath)
                     return DoctorCheck(
                         "file-export",
                         "Decryption export to M4B",
@@ -338,7 +338,7 @@ class FileDiagnosticService {
                         "An internal error caused the decryption pipeline to abort. Run with `--verbose` for details."
                     )
                 } catch (ex Exception) {
-                    TryCleanup(outputPath!!)
+                    TryCleanup(outputPath)
                     return DoctorCheck(
                         "file-export",
                         "Decryption export to M4B",
@@ -348,7 +348,7 @@ class FileDiagnosticService {
                     )
                 }
                 let elapsed = sw.Elapsed
-                let outputInfo = FileInfo(outputPath!!)
+                let outputInfo = FileInfo(outputPath)
                 let inputInfo = FileInfo(filePath)
                 let ratio = if inputInfo.Length > int64(0) {
                     float64(outputInfo.Length) / float64(inputInfo.Length)
@@ -356,7 +356,7 @@ class FileDiagnosticService {
                     float64(0.0)
                 }
                 if ratio < 0.5 {
-                    TryCleanup(outputPath!!)
+                    TryCleanup(outputPath)
                     return DoctorCheck(
                         "file-export",
                         "Decryption export to M4B",
@@ -373,7 +373,7 @@ class FileDiagnosticService {
                     "Success in ${FormatElapsed(elapsed)}. Output: $sizeStr at ${lastSpeed:F0}x realtime → $outputPath"
                 )
             } catch (ex Exception) {
-                TryCleanup(outputPath!!)
+                TryCleanup(outputPath)
                 return DoctorCheck(
                     "file-export",
                     "Decryption export to M4B",

@@ -198,7 +198,7 @@ internal class ProgrammaticLogin {
         if callbacks.MfaCallback == nil {
             throw InvalidOperationException("MFA required but no MfaCallback provided")
         }
-        let code = callbacks.MfaCallback!!()
+        let code = callbacks.MfaCallback()
         if string.IsNullOrEmpty(code) {
             throw OperationCanceledException("MFA code not provided by user")
         }
@@ -227,7 +227,7 @@ internal class ProgrammaticLogin {
         if callbacks.CvfCallback == nil {
             throw InvalidOperationException("CVF required but no CvfCallback provided")
         }
-        let code = callbacks.CvfCallback!!()
+        let code = callbacks.CvfCallback()
         if string.IsNullOrEmpty(code) {
             throw OperationCanceledException("CVF code not provided by user")
         }

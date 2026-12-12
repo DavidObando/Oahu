@@ -237,7 +237,7 @@ class ServerHost {
                     if !string.IsNullOrEmpty(options.UnixSocketPath) && !OperatingSystem.IsWindows() {
                         try {
                             File.SetUnixFileMode(
-                                options.UnixSocketPath!!,
+                                options.UnixSocketPath,
                                 UnixFileMode.UserRead | UnixFileMode.UserWrite
                             )
                         } catch (ex Exception) {

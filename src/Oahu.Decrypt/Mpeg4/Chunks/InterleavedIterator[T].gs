@@ -36,8 +36,8 @@ class EnumerableExtensions {
             )
                 .ToArray()
             while GetNextValue(enumerators, out var currentIndex, out var currentEnumerator) {
-                yield currentEnumerator!!.Current
-                if !currentEnumerator!!.MoveNext() {
+                yield currentEnumerator.Current
+                if !currentEnumerator.MoveNext() {
                     enumerators[currentIndex] = nil
                 }
             }

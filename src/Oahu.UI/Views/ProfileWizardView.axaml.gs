@@ -20,7 +20,7 @@ open partial class ProfileWizardView : UserControl {
                 btn.Click += async func (s object?, args RoutedEventArgs) void {
                     let topLevel TopLevel? = TopLevel.GetTopLevel(this)
                     if topLevel?.Clipboard != nil && !string.IsNullOrEmpty(vm.LoginUrl) {
-                        await topLevel!!.Clipboard!!.SetTextAsync(vm.LoginUrl)
+                        await topLevel.Clipboard!!.SetTextAsync(vm.LoginUrl)
                     }
                 }
             }

@@ -143,8 +143,8 @@ open class Mp4File : Mpeg4File {
             let chapters = ChapterInfo()
             while chapterQueue.TryGetNextChapter(out var ch) {
                 chapters.AddChapter(
-                    ch!!.Title,
-                    TimeSpan.FromSeconds(float64(ch!!.SamplesInFrame) / float64(SampleRate))
+                    ch.Title,
+                    TimeSpan.FromSeconds(float64(ch.SamplesInFrame) / float64(SampleRate))
                 )
             }
             chapterFilter.Dispose()
@@ -169,7 +169,7 @@ open class Mp4File : Mpeg4File {
         return operation
     }
 
-    func ProcessAudio[TResult](
+    func ProcessAudio[TResult class?](
         startTime TimeSpan,
         endTime TimeSpan,
         continuation(Task) -> TResult,

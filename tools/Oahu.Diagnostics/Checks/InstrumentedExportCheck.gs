@@ -54,7 +54,7 @@ class InstrumentedExportCheck {
             var aaxFile AaxFile
             try {
                 aaxFile = AaxFile(inputStream)
-                aaxFile.SetDecryptionKey(key!!, iv!!)
+                aaxFile.SetDecryptionKey(key, iv)
             } catch (ex Exception) {
                 results.Add(
                     DiagnosticCheck{
@@ -70,7 +70,7 @@ class InstrumentedExportCheck {
                 using let _ = aaxFile
                 // Replicate ConvertToMp4aAsync logic manually
                 let sw = Stopwatch.StartNew()
-                using let outputStream = File.Create(outputPath!!)
+                using let outputStream = File.Create(outputPath)
                 // Step 1: Record the operation's GetAwaiter/Start behavior
                 let operation = aaxFile.ConvertToMp4aAsync(outputStream)
                 var progressCount = 0
@@ -185,7 +185,7 @@ class InstrumentedExportCheck {
                 // We can't access outputStream.Position after await.
                 // Use file info instead.
                 let finalSize = if File.Exists(outputPath) {
-                    FileInfo(outputPath!!).Length
+                    FileInfo(outputPath).Length
                 } else {
                     int64(0)
                 }
@@ -297,7 +297,7 @@ class InstrumentedExportCheck {
                     }
                 )
                 // Step 7: Output analysis
-                let outputInfo = FileInfo(outputPath!!)
+                let outputInfo = FileInfo(outputPath)
                 let inputInfo = FileInfo(filePath)
                 let ratio = float64(outputInfo.Length) / float64(inputInfo.Length)
                 let outputSeverity = if ratio < 0.5 {

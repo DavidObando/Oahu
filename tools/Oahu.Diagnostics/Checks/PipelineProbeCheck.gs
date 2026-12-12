@@ -45,8 +45,8 @@ class PipelineProbeCheck {
                 )
                 return results
             }
-            let keyBytes = Convert.FromHexString(key!!)
-            let ivBytes = Convert.FromHexString(iv!!)
+            let keyBytes = Convert.FromHexString(key)
+            let ivBytes = Convert.FromHexString(iv)
             using let inputStream = File.OpenRead(filePath)
             var aaxFile AaxFile
             try {

@@ -82,7 +82,7 @@ open class AppleListBox : Box {
         EditOrAddTag(name, data, AppleDataType.ContainsData)
     }
 
-    func EditOrAddTag[TData IAppleData[TData]](name string, data TData?) {
+    func EditOrAddTag[TData IAppleData[TData] class](name string, data TData?) {
         var bytes[]?uint8
         if data != nil {
             bytes = [TData.SizeInBytes]uint8
@@ -138,7 +138,7 @@ open class AppleListBox : Box {
 
     func GetFreeformTagString(domain string, name string) string? -> GetTagString(GetFreeformTagBox(domain, name))
 
-    func GetTagData[TData IAppleData[TData]](name string) TData? -> if GetTagBox(name)?.Data is not{} dataBox {
+    func GetTagData[TData IAppleData[TData] class](name string) TData? -> if GetTagBox(name)?.Data is not{} dataBox {
         default(TData?)
     } else {
         (

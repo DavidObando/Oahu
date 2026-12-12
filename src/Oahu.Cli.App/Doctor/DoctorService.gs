@@ -30,14 +30,14 @@ class DoctorService : IDoctorService {
         var options = options
         options ??= DoctorOptions()
         let checks = List[DoctorCheck]{
-            CheckOutputDirectoryWritable(options!!.OutputDir ?? CliPaths.DefaultDownloadDir),
+            CheckOutputDirectoryWritable(options.OutputDir ?? CliPaths.DefaultDownloadDir),
             CheckSharedUserDataDirReadable(),
             CheckLibraryCacheReachable(),
-            CheckDiskFree(options!!.OutputDir ?? CliPaths.DefaultDownloadDir, options!!.MinFreeBytes),
+            CheckDiskFree(options.OutputDir ?? CliPaths.DefaultDownloadDir, options.MinFreeBytes),
             CheckCliConfigWritable(),
             CheckUserSettings()
         }
-        if options!!.SkipNetwork {
+        if options.SkipNetwork {
             checks.Add(
                 DoctorCheck("audible-api", "Audible API reachable", DoctorSeverity.Ok, "skipped (--skip-network)")
             )

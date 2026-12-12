@@ -46,24 +46,24 @@ class ExportCheck {
                 )
                 return results
             }
-            if key!!.Length != 32 || !key!!.All(char.IsAsciiHexDigit) {
+            if key.Length != 32 || !key.All(char.IsAsciiHexDigit) {
                 results.Add(
                     DiagnosticCheck{
                         Id: "export-key-format",
                         Title: "Key format",
                         Severity: DiagSeverity.Error,
-                        Detail: "Key must be 32 hex characters (16 bytes). Got ${key!!.Length} chars."
+                        Detail: "Key must be 32 hex characters (16 bytes). Got ${key.Length} chars."
                     }
                 )
                 return results
             }
-            if iv!!.Length != 32 || !iv!!.All(char.IsAsciiHexDigit) {
+            if iv.Length != 32 || !iv.All(char.IsAsciiHexDigit) {
                 results.Add(
                     DiagnosticCheck{
                         Id: "export-iv-format",
                         Title: "IV format",
                         Severity: DiagSeverity.Error,
-                        Detail: "IV must be 32 hex characters (16 bytes). Got ${iv!!.Length} chars."
+                        Detail: "IV must be 32 hex characters (16 bytes). Got ${iv.Length} chars."
                     }
                 )
                 return results
@@ -121,14 +121,14 @@ class ExportCheck {
                         Title: "Parse encrypted file",
                         Severity: DiagSeverity.Ok,
                         Detail: "Parsed in ${openTime.TotalMilliseconds:F0}ms. " +
-                            "Type=${aaxFile!!.FileType}, Duration=${aaxFile!!.Duration:hh\:mm\:ss}, " +
-                            "Channels=${aaxFile!!.AudioChannels}, SampleRate=${aaxFile!!.TimeScale}Hz"
+                            "Type=${aaxFile.FileType}, Duration=${aaxFile.Duration:hh\:mm\:ss}, " +
+                            "Channels=${aaxFile.AudioChannels}, SampleRate=${aaxFile.TimeScale}Hz"
                     }
                 )
                 // Phase 2: Set decryption key
                 sw.Restart()
                 try {
-                    aaxFile!!.SetDecryptionKey(key!!, iv!!)
+                    aaxFile.SetDecryptionKey(key, iv)
                 } catch (ex Exception) {
                     results.Add(
                         DiagnosticCheck{
@@ -139,7 +139,7 @@ class ExportCheck {
                             Hint: "The key/IV may be incorrect or the file uses a different DRM scheme."
                         }
                     )
-                    aaxFile!!.Dispose()
+                    aaxFile.Dispose()
                     inputStream.Dispose()
                     return results
                 }
@@ -159,8 +159,8 @@ class ExportCheck {
                 var completed = false
                 var cancelled = false
                 try {
-                    let outputStream = File.Create(outputPath!!)
-                    let operation = aaxFile!!.ConvertToMp4aAsync(outputStream)
+                    let outputStream = File.Create(outputPath)
+                    let operation = aaxFile.ConvertToMp4aAsync(outputStream)
                     operation.ConversionProgressUpdate += (_ object?, e ConversionProgressEventArgs) -> {
                         lastProgress = e.ProcessPosition
                         lastSpeed = e.ProcessSpeed
@@ -191,7 +191,7 @@ class ExportCheck {
                     }
                     let elapsed = sw.Elapsed
                     if completed {
-                        let outputInfo = FileInfo(outputPath!!)
+                        let outputInfo = FileInfo(outputPath)
                         let inputInfo = FileInfo(filePath)
                         let ratio = float64(outputInfo.Length) / float64(inputInfo.Length)
                         var severity = DiagSeverity.Ok
@@ -238,7 +238,7 @@ class ExportCheck {
                                 Hint: "The operation was unexpectedly cancelled."
                             }
                         )
-                        TryCleanup(outputPath!!)
+                        TryCleanup(outputPath)
                     } else if decryptException != nil {
                         results.Add(
                             DiagnosticCheck{
@@ -250,7 +250,7 @@ class ExportCheck {
                                 Hint: DiagnoseDecryptError(decryptException)
                             }
                         )
-                        TryCleanup(outputPath!!)
+                        TryCleanup(outputPath)
                     }
                 } catch (ex Exception) {
                     results.Add(
@@ -262,7 +262,7 @@ class ExportCheck {
                             Hint: DiagnoseDecryptError(ex)
                         }
                     )
-                    TryCleanup(outputPath!!)
+                    TryCleanup(outputPath)
                 }
             } catch (ex Exception) {
                 results.Add(

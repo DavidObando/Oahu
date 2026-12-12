@@ -44,7 +44,7 @@ class CoreLibraryService : ILibraryService {
         let books = api.GetBooks() ?? Enumerable.Empty[Book]()
         filter ??= LibraryFilter()
         var items = books.Select(MapBook)
-        items = ApplyFilter(items, filter!!)
+        items = ApplyFilter(items, filter)
         return items.ToArray()
     }
 

@@ -78,10 +78,10 @@ class DatabaseKeyLookup {
                         Id: "db-lookup",
                         Title: "Database key lookup",
                         Severity: DiagSeverity.Ok,
-                        Detail: "Found key/IV for ASIN '$asin' in $dbPath. Key=${licenseKey!![..8]}..., IV=${licenseIv!![..8]}..."
+                        Detail: "Found key/IV for ASIN '$asin' in $dbPath. Key=${licenseKey[..8]}..., IV=${licenseIv[..8]}..."
                     },
-                    licenseKey!!,
-                    licenseIv!!
+                    licenseKey,
+                    licenseIv
                 )
             } catch (ex Exception) {
                 return (

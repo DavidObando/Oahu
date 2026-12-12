@@ -203,7 +203,7 @@ open partial class MainWindow : Window {
             return
         }
         try {
-            viewModel!!.BookLibrary.SetRefreshing(true)
+            viewModel.BookLibrary.SetRefreshing(true)
             viewModel!!.SetBusy(true, "Refreshing library...")
             let libraryResult LibraryResponse? = await viewModel!!.Api!!.GetLibraryAsync(false)
             if libraryResult == nil {
@@ -233,7 +233,7 @@ open partial class MainWindow : Window {
             parts.Add(viewModel!!.CurrentProfile!!.AccountAlias!!)
         }
         if client?.ProfileKey != nil {
-            parts.Add(client!!.ProfileKey!!.Region.ToString())
+            parts.Add(client.ProfileKey!!.Region.ToString())
         }
         let subtitle = if parts.Count > 0 {
             string.Join(" • ", parts)
@@ -389,22 +389,22 @@ open partial class MainWindow : Window {
                     if conv?.Book?.Asin == nil {
                         return
                     }
-                    if !lookup.TryGetValue(conv!!.Book!!.Asin!!, out var itemVm) {
+                    if !lookup.TryGetValue(conv.Book!!.Asin!!, out var itemVm) {
                         return
                     }
-                    itemVm.UpdateState(conv!!.State)
+                    itemVm.UpdateState(conv.State)
                     // Check if this item has reached a terminal success state
                     let done = (
-                        conv!!.State is EConversionState.LocalUnlocked or
+                        conv.State is EConversionState.LocalUnlocked or
                             EConversionState.Exported or
                             EConversionState.Converted
                     )
                     if done {
                         // Mark item as fully complete for overall progress calculation
-                        itemProgress[conv!!.Book!!.Asin!!] = 1.0
+                        itemProgress[conv.Book!!.Asin!!] = 1.0
                         itemVm.UpdateProgress(1.0)
-                        let title = (conv!!.Book!!.Title ?? conv!!.Book!!.Asin)!!
-                        let stateLabel = switch conv!!.State {
+                        let title = (conv.Book!!.Title ?? conv.Book!!.Asin)!!
+                        let stateLabel = switch conv.State {
                             case EConversionState.Exported: "downloaded and exported"
                             default: "downloaded and decrypted"
                         }
@@ -415,8 +415,8 @@ open partial class MainWindow : Window {
                                 NotificationType.Success
                             )
                         )
-                        viewModel!!.Conversion.RemoveConversion(conv!!.Book!!.Asin!!)
-                        lookup.Remove(conv!!.Book!!.Asin!!)
+                        viewModel!!.Conversion.RemoveConversion(conv.Book!!.Asin!!)
+                        lookup.Remove(conv.Book!!.Asin!!)
                     }
                 }
             )
@@ -457,7 +457,7 @@ open partial class MainWindow : Window {
                     (i ConversionItemViewModel) -> i.Asin == kvp.Key
                 )
                 if item?.Conversion != nil {
-                    item!!.UpdateState(item!!.Conversion.State)
+                    item.UpdateState(item.Conversion.State)
                 }
             }
             viewModel!!.Conversion.UpdateOverallProgress(1.0, "Finished")

@@ -151,7 +151,7 @@ class ConfigCommand {
 
         func ResolveConfigFile(globals GlobalOptions) string {
             let dir = if !string.IsNullOrEmpty(globals.ConfigDirOverride) {
-                globals.ConfigDirOverride!!
+                globals.ConfigDirOverride
             } else {
                 CliPaths.ConfigDir
             }

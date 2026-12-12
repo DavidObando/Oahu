@@ -38,7 +38,7 @@ open class Box : IBox {
     open prop RenderSize int64 -> int64(Header.HeaderSize) + Children.Sum((b IBox) -> b.RenderSize)
     protected prop Disposed bool -> disposed != 0
 
-    func GetChild[T IBox]() T? {
+    func GetChild[T IBox class]() T? {
         let children = GetChildren[T]()
         return switch children.Count() {
             case 0: default(T?)
@@ -49,7 +49,7 @@ open class Box : IBox {
         }
     }
 
-    func GetChildOrThrow[T IBox]() T -> GetChild[T]() ??
+    func GetChildOrThrow[T IBox class]() T -> GetChild[T]() ??
         throw InvalidDataException("${Header.Type} does not contain a child of type ${typeof(T)}")
 
     func GetChildren[T IBox]() IEnumerable[T] {

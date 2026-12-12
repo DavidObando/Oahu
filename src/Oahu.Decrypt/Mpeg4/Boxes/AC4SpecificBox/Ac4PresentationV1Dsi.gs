@@ -92,7 +92,7 @@ class Ac4PresentationV1Dsi {
         if BAddEmdfSubstreams {
             NAddEmdfSubstreams = uint8(reader.Read(7))
             SubstreamsEmdfs = [int32(NAddEmdfSubstreams!!)](SubstreamEmdfVersion uint8, SubstreamKeyId uint16)
-            for var j = 0; j < (NAddEmdfSubstreams as int32?); j++ {
+            for var j = 0; j < int32(NAddEmdfSubstreams!!); j++ {
                 SubstreamsEmdfs!![j] = (uint8(reader.Read(5)), uint16(reader.Read(10)))
             }
         }

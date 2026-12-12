@@ -25,7 +25,7 @@ internal open class LosslessFilter : FrameFinalBase[FrameEntry] {
     protected open override func FlushAsync() Task {
         // Write any remaining chapters
         while chapterQueue.TryGetNextChapter(out var chapterEntry) {
-            Mp4aWriter.WriteChapter(chapterEntry!!)
+            Mp4aWriter.WriteChapter(chapterEntry)
         }
         CloseWriter()
         return Task.CompletedTask
@@ -36,7 +36,7 @@ internal open class LosslessFilter : FrameFinalBase[FrameEntry] {
         var newChunk = chunkIndex > lastChunkIndex
         // Write chapters as soon as they're available.
         while chapterQueue.TryGetNextChapter(out var chapterEntry) {
-            Mp4aWriter.WriteChapter(chapterEntry!!)
+            Mp4aWriter.WriteChapter(chapterEntry)
             newChunk = true
         }
         Mp4aWriter.AddFrame(input.FrameData.Span, newChunk, input.SamplesInFrame)

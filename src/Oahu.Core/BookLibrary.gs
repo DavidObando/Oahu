@@ -77,7 +77,7 @@ internal class BookLibrary : IBookLibrary {
     }
 
     func GetBooks(profileId ProfileId) IEnumerable[Book] {
-        using let logGuard = LogGuard(3, this, () -> profileId.ToString())
+        using let logGuard = LogGuard(3, this, () -> profileId.ToString() ?? "")
         lock BookCache {
             let succ = BookCache.TryGetValue(profileId, out var cached)
             if succ {
@@ -553,14 +553,14 @@ internal class BookLibrary : IBookLibrary {
         if book?.Deleted == nil {
             return
         }
-        let removed = book!!.Deleted!!
+        let removed = book.Deleted!!
         if removed {
             if conv.State > EConversionState.Unknown && conv.State < EConversionState.LocalLocked {
                 UpdateState(conv, EConversionState.Unknown)
                 callback(conv)
                 Log(3, this, () -> "removed: $conv")
             }
-            for comp in book!!.Components!! {
+            for comp in book.Components!! {
                 let cconv Conversion? = comp.Conversion
                 if cconv!!.State > EConversionState.Unknown && cconv!!.State < EConversionState.LocalLocked {
                     UpdateState(cconv, EConversionState.Unknown)
@@ -574,7 +574,7 @@ internal class BookLibrary : IBookLibrary {
                 callback(conv)
                 Log(3, this, () -> "re-added: $conv")
             }
-            for comp in book!!.Components!! {
+            for comp in book.Components!! {
                 let cconv Conversion? = comp.Conversion
                 if cconv!!.State == EConversionState.Unknown {
                     UpdateState(cconv, EConversionState.Remote)

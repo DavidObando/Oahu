@@ -16,7 +16,7 @@ internal open class LosslessMultipartFilter : MultipartFilterBase[FrameEntry, Ne
     init(splitChapters ChapterInfo, ftyp FtypBox, moov MoovBox, newFileCallback(NewSplitCallback) -> void) : base(
         splitChapters,
         SampleRate(moov.AudioTrack.Mdia.Mdhd.Timescale),
-        moov.AudioTrack.Mdia.Minf.Stbl.Stsd.AudioSampleEntry?.ChannelCount == (2 as uint16?)
+        moov.AudioTrack.Mdia.Minf.Stbl.Stsd.AudioSampleEntry?.ChannelCount == uint16(2)
     ) {
         this.ftyp = ftyp
         this.moov = moov
