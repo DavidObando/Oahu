@@ -44,7 +44,7 @@ class FakeLibraryService : ILibraryService {
     func GetAsync(asin string, cancellationToken CancellationToken = default(CancellationToken)) Task[LibraryItem?] {
         ArgumentException.ThrowIfNullOrWhiteSpace(asin)
         cancellationToken.ThrowIfCancellationRequested()
-        return Task.FromResult(
+        return Task.FromResult[LibraryItem?](
             items.FirstOrDefault((i LibraryItem) -> string.Equals(i.Asin, asin, StringComparison.OrdinalIgnoreCase))
         )
     }

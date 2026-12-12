@@ -37,7 +37,7 @@ open class AbstractPrimitiveTypes : IPrimitiveTypes {
         }
         let type = val.GetType()
         let d Delegate? = ToStringFunc(type)
-        return d?.Method.Invoke(d!!.Target, []object{val}) as string
+        return d?.Method.Invoke(d!!.Target, []object?{val}) as string
     }
 
     /// Returns a (cref:System.String) that represents this instance,
@@ -48,7 +48,7 @@ open class AbstractPrimitiveTypes : IPrimitiveTypes {
     func ToString[T](val object?) string? {
         let type = typeof(T)
         let d Delegate? = ToStringFunc(type)
-        return d?.Method.Invoke(d!!.Target, []object{val!!}) as string
+        return d?.Method.Invoke(d!!.Target, []object?{val!!}) as string
     }
 
     /// Sets the specified function for the given type.

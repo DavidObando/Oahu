@@ -26,7 +26,7 @@ class FakeAuthService : IAuthService {
     func GetActiveAsync(cancellationToken CancellationToken = default(CancellationToken)) Task[AuthSession?] {
         cancellationToken.ThrowIfCancellationRequested()
         lock $lock {
-            return Task.FromResult(sessions.FirstOrDefault((s AuthSession) -> s.ProfileAlias == activeAlias))
+            return Task.FromResult[AuthSession?](sessions.FirstOrDefault((s AuthSession) -> s.ProfileAlias == activeAlias))
         }
     }
 
