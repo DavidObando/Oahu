@@ -81,7 +81,7 @@ class LogTmpFileMaintenance {
         if !exceeds {
             return default(DirectoryStatistics)
         }
-        if (enforceByDate != nil) && enforceByDate!!< fileInfos.Last().LastWriteTime {
+        if (enforceByDate != nil) && enforceByDate< fileInfos.Last().LastWriteTime {
             return default(DirectoryStatistics)
         }
         if !(enforceByDate != nil) && stats == nil {
