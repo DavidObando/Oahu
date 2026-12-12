@@ -217,7 +217,10 @@ class Palettes {
                 .SetMetric("transition-ms", 120.0)
                 .SetClass("primary", Style{BackgroundColor: p.Accent, Color: p.OnAccent, BorderColor: p.Accent})
                 .SetClass("danger", Style{BackgroundColor: p.AlertFill, Color: p.OnAlert, BorderColor: p.AlertFill})
-                // Selected rows: fill plus a 2 px accent bar (never fill alone).
+                // Every selectable row reserves the accent bar's width, so selecting a
+                // row doesn't shift its content (Goo.Widgets tags rows "row selected").
+                .SetClass("row", Style{BorderStartWidth: 3.0, BorderStartColor: Color.Transparent})
+                // Selected rows: fill plus a 3 px accent bar (never fill alone).
                 .SetClass("selected", Style{
                     BackgroundColor: p.Selection,
                     BorderStartWidth: 3.0,
