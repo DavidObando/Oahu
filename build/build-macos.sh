@@ -1,8 +1,12 @@
 #!/bin/bash
 set -euo pipefail
 
-# Build a macOS .app bundle for Oahu
+# Build a macOS .app bundle for Oahu (the Goo desktop app plus oahu-cli)
 # Usage: ./build-macos.sh [--configuration Release|Debug] [--runtime osx-arm64|osx-x64] [--output ./artifacts]
+#
+# The desktop app needs Goo, which supports Apple silicon on macOS 14+ only.
+# For osx-x64 the script builds just the oahu-cli tarball (for Homebrew on
+# Intel Macs): no .app bundle and no DMG.
 
 APP_NAME="Oahu"
 BUNDLE_ID="com.davidobando.booklibconnect"
@@ -68,6 +72,41 @@ echo ""
 # Clean output
 rm -rf "$OUTPUT_DIR"
 mkdir -p "$OUTPUT_DIR"
+
+if [[ "$RUNTIME" != "osx-arm64" ]]; then
+  echo "==> $RUNTIME: Goo has no native libraries here; building oahu-cli only"
+  dotnet publish "$CLI_PROJECT" \
+    --configuration "$CONFIGURATION" \
+    --runtime "$RUNTIME" \
+    --self-contained true \
+    -p:PublishSingleFile=false \
+    -p:PublishTrimmed=false \
+    --output "$OUTPUT_DIR/publish"
+  chmod +x "$OUTPUT_DIR/publish/oahu-cli"
+  if [[ -n "$CODESIGN_IDENTITY" ]]; then
+    if [[ -z "$ENTITLEMENTS" ]]; then
+      ENTITLEMENTS="$SCRIPT_DIR/entitlements.plist"
+    fi
+    echo "==> Code signing binaries..."
+    while IFS= read -r bin; do
+      if file "$bin" | grep -q "Mach-O"; then
+        codesign --force --options runtime \
+          --entitlements "$ENTITLEMENTS" \
+          --sign "$CODESIGN_IDENTITY" \
+          --timestamp \
+          "$bin"
+      fi
+    done < <(find "$OUTPUT_DIR/publish" -type f \( -name "*.dylib" -o -perm +111 \))
+  fi
+  TARBALL_NAME="${APP_NAME}-${APP_VERSION}-${RUNTIME}.tar.gz"
+  TARBALL_PATH="$OUTPUT_DIR/$TARBALL_NAME"
+  tar -czf "$TARBALL_PATH" -C "$OUTPUT_DIR/publish" .
+  rm -rf "$OUTPUT_DIR/publish"
+  echo ""
+  echo "=== Build complete (oahu-cli only) ==="
+  echo "  Tarball: $TARBALL_PATH"
+  exit 0
+fi
 
 # Publish self-contained
 echo "==> Publishing..."

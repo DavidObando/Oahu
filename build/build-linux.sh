@@ -1,8 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 
-# Build the cross-platform Avalonia application for Linux.
+# Build Oahu for Linux: the Goo desktop app (Oahu) and oahu-cli.
 # Usage: ./build-linux.sh [--configuration Release|Debug] [--runtime linux-x64|linux-arm64] [--output ./artifacts]
+#
+# The desktop app needs Goo's native libraries, which exist for linux-x64
+# only (Wayland). For linux-arm64 the tarball carries oahu-cli alone.
 
 APP_NAME="Oahu"
 
@@ -35,10 +38,17 @@ if [[ -z "$RUNTIME" ]]; then
   fi
 fi
 
+# Goo ships native libraries for linux-x64 only.
+WITH_GUI="true"
+if [[ "$RUNTIME" != "linux-x64" ]]; then
+  WITH_GUI="false"
+fi
+
 echo "=== Oahu Linux Build ==="
 echo "Configuration: $CONFIGURATION"
 echo "Runtime:       $RUNTIME"
 echo "Output:        $OUTPUT_DIR"
+echo "Desktop app:   $WITH_GUI"
 
 # Resolve version from Nerdbank.GitVersioning
 dotnet tool restore
@@ -59,13 +69,17 @@ mkdir -p "$OUTPUT_DIR"
 PUBLISH_DIR="$OUTPUT_DIR/publish"
 
 # Publish self-contained
-echo "==> Publishing..."
-dotnet publish "$PROJECT" \
-  --configuration "$CONFIGURATION" \
-  --runtime "$RUNTIME" \
-  --self-contained true \
-  -p:PublishTrimmed=false \
-  --output "$PUBLISH_DIR"
+if [[ "$WITH_GUI" == "true" ]]; then
+  echo "==> Publishing..."
+  dotnet publish "$PROJECT" \
+    --configuration "$CONFIGURATION" \
+    --runtime "$RUNTIME" \
+    --self-contained true \
+    -p:PublishTrimmed=false \
+    --output "$PUBLISH_DIR"
+else
+  echo "==> Skipping the desktop app (no Goo native libraries for $RUNTIME)"
+fi
 
 # Publish oahu-cli into the same folder so it ships alongside the GUI.
 # Shared assemblies (Oahu.*, .NET runtime, etc.) are byte-identical between
@@ -82,7 +96,9 @@ dotnet publish "$CLI_PROJECT" \
 echo "  Published to: $PUBLISH_DIR"
 
 # Make the executables actually executable
-chmod +x "$PUBLISH_DIR/$APP_NAME"
+if [[ -f "$PUBLISH_DIR/$APP_NAME" ]]; then
+  chmod +x "$PUBLISH_DIR/$APP_NAME"
+fi
 if [[ -f "$PUBLISH_DIR/oahu-cli" ]]; then
   chmod +x "$PUBLISH_DIR/oahu-cli"
 fi

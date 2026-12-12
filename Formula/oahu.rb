@@ -31,14 +31,17 @@ class Oahu < Formula
 
   def install
     libexec.install Dir["*"]
-    chmod 0755, libexec/"Oahu"
+    # The Goo desktop app ships for Apple silicon and Linux x64 only; the
+    # Intel Mac and Linux ARM64 tarballs carry oahu-cli alone.
+    if (libexec/"Oahu").exist?
+      chmod 0755, libexec/"Oahu"
+      bin.write_exec_script libexec/"Oahu"
+    end
     chmod 0755, libexec/"oahu-cli"
-    bin.write_exec_script libexec/"Oahu"
     bin.write_exec_script libexec/"oahu-cli"
   end
 
   test do
-    assert_predicate libexec/"Oahu", :executable?
     assert_predicate libexec/"oahu-cli", :executable?
   end
 end

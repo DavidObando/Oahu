@@ -65,6 +65,8 @@ Source: "*.exe"; DestDir: "{app}"
 Source: "*.dll"; DestDir: "{app}"
 ;Source: "*.pdf"; DestDir: "{app}"
 Source: "*.json"; DestDir: "{app}"
+; The desktop app's bundled fonts (SIL OFL 1.1).
+Source: "Fonts\*"; DestDir: "{app}\Fonts"
 
 [Icons]
 Name: "{group}\{#MyAppSetupName}"; Filename: "{app}\{#MyProgramExe}"
