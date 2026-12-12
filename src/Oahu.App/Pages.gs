@@ -82,12 +82,16 @@ partial class Shell {
                 MinWidth: 160.0,
                 TextField{
                     Key: "filter",
+                    Handle: filterHandle,
                     Value: filter,
-                    Placeholder: "Filter by title, author or narrator",
+                    Placeholder: "Filter by title, author, narrator or series",
                     Clearable: true,
                     Leading: Ui.Icon(Icons.Search, 16.0, p.Muted),
                     AccessibilityName: "Filter books",
                     OnChange: (v string) -> {
+                        library.FilterText = v
+                    },
+                    OnSubmit: (v string) -> {
                         library.FilterText = v
                     },
                 },
@@ -194,7 +198,9 @@ partial class Shell {
             SelectionMode: SelectionMode.Multiple,
             ShowSelectionColumn: true,
             SelectedIds: library.SelectedAsins.ToList(),
+            AllSelected: library.AllVisibleSelected,
             OnSelectionChange: (ids IReadOnlyList[string]) -> library.SetSelection(ids),
+            OnSelectAll: () -> library.ToggleSelectAllVisible(),
             OnRowClick: (id string) -> library.ShowBook(id),
             ShowRowHover: true,
             RowHeight: 36.0,

@@ -36,6 +36,7 @@ partial class Shell : Cell, IUserPrompts {
     private var page string = "library"
     private var accountOpen bool = false
     private let accountAnchor ElementHandle = ElementHandle()
+    private let filterHandle ElementHandle = ElementHandle()
     private let watchedItems HashSet[DownloadItem] = HashSet[DownloadItem]()
     private let scheduledNotices HashSet[int64] = HashSet[int64]()
 
@@ -203,8 +204,20 @@ partial class Shell : Cell, IUserPrompts {
         }
         if key == Key.Escape && accountOpen {
             accountOpen = false
-        } else if key == Key.Escape && downloads.IsRunning {
+        } else if key == Key.Escape && page == "library" && library.FilterText.Length > 0 {
+            library.FilterText = ""
+        } else if key == Key.Escape && downloads.IsRunning && !(window?.Focus.EditsText ?? false) {
             downloads.Cancel()
+        } else if command && key == Key.F {
+            let switched = page != "library"
+            Go("library")
+            if !switched && filterHandle.IsMounted {
+                let _ = filterHandle.Focus()
+            } else if let w = window {
+                let _ = w.Post(() -> {
+                    let _ = filterHandle.Focus()
+                })
+            }
         } else if command && key == Key.R {
             library.Refresh()
         } else if command && key == Key.Number1 {
