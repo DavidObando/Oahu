@@ -29,5 +29,4 @@
   <Project Path="src/Oahu.Decrypt/Oahu.Decrypt.gsproj" Type="C#" />
   <Project Path="src/Oahu.Foundation/Oahu.Foundation.gsproj" Type="C#" />
   <Project Path="src/Oahu.Presentation/Oahu.Presentation.gsproj" Type="C#" />
-  <Project Path="src/Oahu.UI/Oahu.UI.gsproj" Type="C#" />
 </Solution>

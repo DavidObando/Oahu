@@ -382,6 +382,25 @@ class ProfileWizardViewModel : ObservableObject {
         let _ = AskChallenge(nil, "Please approve the sign-in request on your device or email, then click Continue.", false, "", "Continue")
     }
 
+    /// Show a challenge without a sign-in behind it, for UI previews and
+    /// snapshots. Submitting or cancelling it only closes it.
+    func PreviewChallenge(image ([]uint8)?, message string, hasInput bool, watermark string, submitText string) {
+        challengeTcs = nil
+        challengeImage = image
+        challengeMessage = message
+        challengeHasInput = hasInput
+        challengeInputWatermark = watermark
+        challengeSubmitText = submitText
+        ChallengeInput = ""
+        OnPropertyChanged("ChallengeImage")
+        OnPropertyChanged("ChallengeHasImage")
+        OnPropertyChanged("ChallengeMessage")
+        OnPropertyChanged("ChallengeHasInput")
+        OnPropertyChanged("ChallengeInputWatermark")
+        OnPropertyChanged("ChallengeSubmitText")
+        SetShowChallenge(true)
+    }
+
     func SubmitChallenge() {
         challengeTcs?.TrySetResult(challengeInput)
         SetShowChallenge(false)

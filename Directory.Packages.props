@@ -19,15 +19,13 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
-  <ItemGroup Label="Avalonia">
-    <PackageVersion Include="Avalonia" Version="11.2.7" />
-    <PackageVersion Include="Avalonia.Controls.DataGrid" Version="11.2.7" />
-    <PackageVersion Include="Avalonia.Desktop" Version="11.2.7" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="11.2.7" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="11.2.7" />
+  <ItemGroup Label="Desktop UI (src/Oahu.App)">
+    <PackageVersion Include="Goo" Version="0.33.1" />
+    <PackageVersion Include="Goo.Widgets" Version="0.24.0" />
+    <PackageVersion Include="Goo.Accessibility" Version="0.33.1" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.0" />
-    <!-- Pin to patched version to address NU1903 (GHSA-xrw6-gwf8-vvr9 / CVE-2026-39959); pulled in transitively by Avalonia.Desktop on Linux. -->
-    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.21.3" />
+    <!-- Goo needs 0.95.2. Pinned centrally (transitive pinning is on); 0.95.2 also carries the NU1903 / CVE-2026-39959 fix. -->
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
   </ItemGroup>
 
   <ItemGroup Label="Entity Framework Core">
