@@ -55,7 +55,7 @@ class DeviceIdentityTests {
             let loginType = typeof(ContentLicense).Assembly.GetType("Oahu.Core.AudibleLogin", throwOnError: true)!!
             let login = Activator.CreateInstance(loginType, nonPublic: true)!!
             let build = loginType.GetMethod("BuildAuthUri", BindingFlags.Public | BindingFlags.Instance)!!
-            return cast[Uri](build.Invoke(login, []object{ERegion.Us, preAmazonUsername})!!)
+            return cast[Uri](build.Invoke(login, []object?{ERegion.Us, preAmazonUsername})!!)
         }
 
         private func DeviceType() string {

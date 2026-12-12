@@ -39,7 +39,7 @@ internal class BookLibrary : IBookLibrary {
         await Task.Run(() -> CleanupDuplicateAuthors())
     }
 
-    async func AddCoverImagesAsync(downloadFunc async (string?) -> []uint8) {
+    async func AddCoverImagesAsync(downloadFunc async (string?) -> []?uint8) {
         using let logGuard = LogGuard(3, this)
         Directory.CreateDirectory(ImgDir)
         using let dbContext = BookDbContextLazyLoad(DbDir)
@@ -90,14 +90,14 @@ internal class BookLibrary : IBookLibrary {
         let books IEnumerable[Book] = dbContext
             .Books
             .Include((b Book) -> b.Conversion)
-            .Include((b Book) -> b.Components)
+            .Include((b Book) -> b.Components!!)
             .ThenInclude((c Component) -> c.Conversion)
             .Include((b Book) -> b.Authors)
             .Include((b Book) -> b.Narrators)
-            .Include((b Book) -> b.Series)
+            .Include((b Book) -> b.Series!!)
             .ThenInclude((s SeriesBook) -> s.Series)
-            .Include((b Book) -> b.Ladders)
-            .ThenInclude((l Oahu.BooksDatabase.Ladder) -> l.Rungs)
+            .Include((b Book) -> b.Ladders!!)
+            .ThenInclude((l Oahu.BooksDatabase.Ladder) -> l.Rungs!!)
             .ThenInclude((r Rung) -> r.Genre)
             .Include((b Book) -> b.Genres)
             .Include((b Book) -> b.Codecs)
@@ -458,14 +458,14 @@ internal class BookLibrary : IBookLibrary {
         let books IEnumerable[Book] = dbContext
             .Books
             .Include((b Book) -> b.Conversion)
-            .Include((b Book) -> b.Components)
+            .Include((b Book) -> b.Components!!)
             .ThenInclude((c Component) -> c.Conversion)
             .Include((b Book) -> b.Authors)
             .Include((b Book) -> b.Narrators)
-            .Include((b Book) -> b.Series)
+            .Include((b Book) -> b.Series!!)
             .ThenInclude((s SeriesBook) -> s.Series)
-            .Include((b Book) -> b.Ladders)
-            .ThenInclude((l Oahu.BooksDatabase.Ladder) -> l.Rungs)
+            .Include((b Book) -> b.Ladders!!)
+            .ThenInclude((l Oahu.BooksDatabase.Ladder) -> l.Rungs!!)
             .ThenInclude((r Rung) -> r.Genre)
             .Include((b Book) -> b.Genres)
             .Include((b Book) -> b.Codecs)
@@ -736,7 +736,7 @@ internal class BookLibrary : IBookLibrary {
         }
         using let dbContext = BookDbContextLazyLoad(DbDir)
         let bcl = BookCompositeLists(
-            dbContext.Books.Select((b Book) -> b.Asin).ToList(),
+            dbContext.Books.Select((b Book) -> b.Asin).Where((a string?) -> a != nil).Select((a string?) -> a!!).ToList(),
             dbContext.Accounts.Select((a Account) -> a.Id).ToList(),
             dbContext.Conversions.ToList(),
             dbContext.Components.ToList(),

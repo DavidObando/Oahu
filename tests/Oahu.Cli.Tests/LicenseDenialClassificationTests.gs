@@ -55,7 +55,7 @@ class LicenseDenialClassificationTests {
         private func IsEntitlementDenial(license ContentLicense) bool {
             let type = typeof(ContentLicense).Assembly.GetType("Oahu.Core.AudibleApi", throwOnError: true)!!
             let method = type.GetMethod("IsEntitlementDenial", BindingFlags.NonPublic | BindingFlags.Static)!!
-            return bool(method.Invoke(nil, []object{license})!!)
+            return bool(method.Invoke(nil, []object?{license})!!)
         }
 
         private func Denied(

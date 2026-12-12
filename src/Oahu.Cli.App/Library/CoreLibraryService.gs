@@ -79,7 +79,7 @@ class CoreLibraryService : ILibraryService {
             (a AccountAlias) -> a.Alias,
             StringComparer.Ordinal
         ) ??
-            Dictionary[string, string](StringComparer.Ordinal)
+            Dictionary[string, string?](StringComparer.Ordinal)
         let activeKey IProfileKey? = client.ProfileKey
         let activeAlias = if activeKey != nil && aliases.TryGetValue(activeKey.AccountId!!, out var aliasForActive) {
             aliasForActive!!
@@ -249,13 +249,15 @@ class CoreLibraryService : ILibraryService {
                 Authors: book
                     .Authors
                     ?.Select((a Oahu.BooksDatabase.Author) -> a.Name)
-                    .Where((n string) -> !string.IsNullOrWhiteSpace(n))
+                    .Where((n string?) -> !string.IsNullOrWhiteSpace(n))
+                    .Select((n string?) -> n!!)
                     .ToArray() ??
                     Array.Empty[string](),
                 Narrators: book
                     .Narrators
                     ?.Select((n Oahu.BooksDatabase.Narrator) -> n.Name)
-                    .Where((n string) -> !string.IsNullOrWhiteSpace(n))
+                    .Where((n string?) -> !string.IsNullOrWhiteSpace(n))
+                    .Select((n string?) -> n!!)
                     .ToArray() ??
                     Array.Empty[string](),
                 Series: seriesEntry?.Series?.Title,

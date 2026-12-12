@@ -41,7 +41,7 @@ class CoreAuthService : IAuthService {
             (a AccountAlias) -> a.Alias,
             StringComparer.Ordinal
         ) ??
-            Dictionary[string, string](StringComparer.Ordinal)
+            Dictionary[string, string?](StringComparer.Ordinal)
         return profiles.Select((p IProfileKeyEx) -> ToSession(p, aliases)).ToArray()
     }
 
@@ -229,7 +229,7 @@ class CoreAuthService : IAuthService {
             (a AccountAlias) -> a.Alias,
             StringComparer.Ordinal
         ) ??
-            Dictionary[string, string](StringComparer.Ordinal)
+            Dictionary[string, string?](StringComparer.Ordinal)
         if !aliases.TryGetValue(newKey!!.AccountId!!, out var resolvedAlias) || string.IsNullOrWhiteSpace(
             resolvedAlias
         ) {
@@ -262,7 +262,7 @@ class CoreAuthService : IAuthService {
             (a AccountAlias) -> a.Alias,
             StringComparer.Ordinal
         ) ??
-            Dictionary[string, string](StringComparer.Ordinal)
+            Dictionary[string, string?](StringComparer.Ordinal)
         let profiles IEnumerable[IProfileKeyEx]? = await client.GetProfilesAsync().ConfigureAwait(false)
         if profiles == nil {
             return nil
@@ -307,7 +307,7 @@ class CoreAuthService : IAuthService {
             default: throw ArgumentOutOfRangeException("region", region, nil)
         }
 
-        private func ToSession(key IProfileKeyEx, aliases IReadOnlyDictionary[string, string]) AuthSession {
+        private func ToSession(key IProfileKeyEx, aliases IReadOnlyDictionary[string, string?]) AuthSession {
             let alias = if aliases.TryGetValue(key.AccountId!!, out var a) && !string.IsNullOrWhiteSpace(a) {
                 a
             } else {
@@ -323,7 +323,7 @@ class CoreAuthService : IAuthService {
             }
         }
 
-        private func ToSession(key IProfileKey, aliases IReadOnlyDictionary[string, string]) AuthSession {
+        private func ToSession(key IProfileKey, aliases IReadOnlyDictionary[string, string?]) AuthSession {
             if key is IProfileKeyEx ex {
                 return ToSession(ex, aliases)
             }

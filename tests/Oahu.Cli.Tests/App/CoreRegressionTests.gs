@@ -28,7 +28,7 @@ class CoreRegressionTests : IDisposable {
         let assembly = typeof(AudibleClient).Assembly
         let clientType = assembly.GetType("Oahu.Core.HttpClientEx", true)!!
         http = cast[HttpClient](Activator.CreateInstance(clientType,
-            BindingFlags.Instance | BindingFlags.NonPublic, nil, []object{handler}, nil)!!)
+            BindingFlags.Instance | BindingFlags.NonPublic, nil, []object?{handler}, nil)!!)
         http.BaseAddress = Uri("https://example.invalid")
         let profileType = assembly.GetType("Oahu.Core.Profile", true)!!
         let profile = Activator.CreateInstance(profileType, true)!!
@@ -36,14 +36,14 @@ class CoreRegressionTests : IDisposable {
         token.GetType().GetProperty("AccessToken")!!.SetValue(token, "secret-test-token")
         profileType.GetProperty("Token")!!.SetValue(profile, token)
         library = Activator.CreateInstance(assembly.GetType("Oahu.Core.BookLibrary", true)!!,
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, nil, []object{directory}, nil)!!
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, nil, []object?{directory}, nil)!!
         let refreshType = typeof(Func[object, Task]).GetGenericTypeDefinition().MakeGenericType(
             assembly.GetType("Oahu.Core.IProfile", true)!!, typeof(Task))
         let refresh = Delegate.CreateDelegate(refreshType,
             typeof(CoreRegressionTests).GetMethod("NoRefresh", BindingFlags.NonPublic | BindingFlags.Static)!!)
         api = Activator.CreateInstance(assembly.GetType("Oahu.Core.AudibleApi", true)!!,
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, nil,
-            []object{profile, http, http, library, refresh}, nil)!!
+            []object?{profile, http, http, library, refresh}, nil)!!
     }
 
     func Dispose() {
@@ -60,7 +60,7 @@ class CoreRegressionTests : IDisposable {
         using let source = BufferedStream(MemoryStream([]uint8{1}))
         using let destination = BufferedStream(MemoryStream())
         let copy = cast[Task[int64]](api.GetType().GetMethod("CopyStreams", BindingFlags.Static | BindingFlags.NonPublic)!!
-            .Invoke(nil, []object{
+            .Invoke(nil, []object?{
                 Conversion(), source, destination, Action[Conversion, int64]((_ Conversion, _ int64) -> { }),
                 cancellation.Token
             })!!)
@@ -151,7 +151,7 @@ class CoreRegressionTests : IDisposable {
     async func Get_Form_Appends_Encoded_Fields_Without_Corrupting_Existing_Query(action string, expected string) {
         let loginType = typeof(AudibleClient).Assembly.GetType("Oahu.Core.ProgrammaticLogin", true)!!
         let task = cast[Task](loginType.GetMethod("SubmitFormAsync", BindingFlags.Static | BindingFlags.NonPublic)!!.Invoke(nil,
-            []object{http, http.BaseAddress!!, action, "GET",
+            []object?{http, http.BaseAddress!!, action, "GET",
                 System.Collections.Generic.Dictionary[string, string]{["email"] = "test@example.com"}})!!)
         await task
         Assert.Equal(expected, Uri(handler.Url!!).Query)
@@ -220,7 +220,7 @@ class CoreRegressionTests : IDisposable {
         http.BaseAddress = Uri("https://api.amazon.com")
         handler.Bytes = System.Text.Encoding.UTF8.GetBytes("{\"access_token\":\"updated\",\"expires_in\":3600}")
         let configuration = Activator.CreateInstance(assembly.GetType("Oahu.Core.Configuration", true)!!, true)!!
-        configuration.GetType().GetMethod("AddOrReplace")!!.Invoke(configuration, []object{profile})
+        configuration.GetType().GetMethod("AddOrReplace")!!.Invoke(configuration, []object?{profile})
         let delegateType = assembly.GetType("Oahu.Core.ConfigTokenDelegate", true)!!
         let resultType = delegateType.GetMethod("Invoke")!!.ReturnType
         // Stop at the persistence boundary: this test must never write the user's config.
@@ -229,18 +229,18 @@ class CoreRegressionTests : IDisposable {
             Expression.Parameter(typeof(bool), "enforce")).Compile()
         let type = assembly.GetType("Oahu.Core.Authorize", true)!!
         let authorize = Activator.CreateInstance(type, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
-            nil, []object{stopSaving, DownloadSettings{AutoRefresh: false}}, nil)!!
+            nil, []object?{stopSaving, DownloadSettings{AutoRefresh: false}}, nil)!!
         type.GetProperty("Configuration", BindingFlags.NonPublic | BindingFlags.Instance)!!.SetValue(authorize, configuration)
         type.GetProperty("HttpClientAmazon")!!.SetValue(authorize, http)
         try {
             let automatic = type.GetMethods(BindingFlags.NonPublic | BindingFlags.Instance)
                 .Single((m MethodInfo) -> m.Name == "RefreshTokenAsync" && m.GetParameters().Length == 2)
-            await cast[Task](automatic.Invoke(authorize, []object{profile, true})!!)
+            await cast[Task](automatic.Invoke(authorize, []object?{profile, true})!!)
             Assert.Null(handler.Url)
             let explicitRefresh = type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
                 .Single((m MethodInfo) -> m.Name == "RefreshTokenAsync" && m.GetParameters().Length == 1)
             await Assert.ThrowsAsync[OperationCanceledException](async () -> {
-                await cast[Task](explicitRefresh.Invoke(authorize, []object{profile})!!)
+                await cast[Task](explicitRefresh.Invoke(authorize, []object?{profile})!!)
             })
             Assert.NotNull(handler.Url)
             Assert.Equal("updated", token.GetType().GetProperty("AccessToken")!!.GetValue(token))
@@ -333,7 +333,7 @@ class CoreRegressionTests : IDisposable {
         private func Invoke(target object, name string, args[]object) object ->
             target.GetType().GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
                 .Single((m MethodInfo) -> m.Name == name && m.GetParameters().Length == args.Length)
-                .Invoke(target, args) ?? System.Object()
+                .Invoke(target, args.Cast[object?]().ToArray()) ?? System.Object()
     }
 
     private class CancelAtEndStream : MemoryStream {
