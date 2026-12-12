@@ -23,7 +23,7 @@ class LibraryViewModel : ObservableObject {
     /// Raised with the checked books when the user queues them for download.
     var DownloadRequested Action[IReadOnlyList[BookItem]]? = nil
 
-    /// Raised when the user asks for a fresh library pull (button or R).
+    /// Raised when the user asks for a fresh library pull (button or Cmd/Ctrl+R).
     var RefreshRequested Action? = nil
 
     prop Books IReadOnlyList[BookItem] -> books
@@ -67,7 +67,8 @@ class LibraryViewModel : ObservableObject {
             rows = rows.Where((b BookItem) ->
                 b.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
                 b.Author.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-                b.Narrator.Contains(q, StringComparison.OrdinalIgnoreCase))
+                b.Narrator.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                b.SeriesText.Contains(q, StringComparison.OrdinalIgnoreCase))
         }
         let desc = sortDescending
         rows = switch sortColumn {
@@ -87,6 +88,7 @@ class LibraryViewModel : ObservableObject {
         version += 1
         OnPropertyChanged("VisibleBooks")
         OnPropertyChanged("Version")
+        OnPropertyChanged("AllVisibleSelected")
     }
 
     // ---- loading ------------------------------------------------------------------
@@ -135,6 +137,27 @@ class LibraryViewModel : ObservableObject {
         SelectionChanged()
     }
 
+    /// True when at least one book is visible and every visible book is checked.
+    prop AllVisibleSelected bool -> visible.Count > 0 && visible.All((b BookItem) -> selected.Contains(b.Asin))
+
+    /// Toggle the checked state of only the currently visible books, preserving
+    /// selections that are hidden by the active filter.
+    func ToggleSelectAllVisible() {
+        if visible.Count == 0 {
+            return
+        }
+        if AllVisibleSelected {
+            for b in visible {
+                let _ = selected.Remove(b.Asin)
+            }
+        } else {
+            for b in visible {
+                let _ = selected.Add(b.Asin)
+            }
+        }
+        SelectionChanged()
+    }
+
     func DeselectAll() {
         selected.Clear()
         SelectionChanged()
@@ -143,6 +166,7 @@ class LibraryViewModel : ObservableObject {
     private func SelectionChanged() {
         OnPropertyChanged("SelectedAsins")
         OnPropertyChanged("SelectedCount")
+        OnPropertyChanged("AllVisibleSelected")
         OnPropertyChanged("CanQueueSelected")
     }
 

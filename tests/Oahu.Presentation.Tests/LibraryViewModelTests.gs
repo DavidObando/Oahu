@@ -24,16 +24,46 @@ class LibraryViewModelTests {
     }
 
     @Fact
-    func Filter_Matches_Title_Author_And_Narrator() {
+    func Filter_Matches_Title_Author_Narrator_And_Series() {
         let vm = Loaded()
-        vm.FilterText = "holmes"
+        let v0 = vm.Version
+        vm.FilterText = "  holmes  "
         Assert.Single(vm.VisibleBooks)
+        Assert.True(vm.Version > v0)
         vm.FilterText = "Brontë"
         Assert.Equal("Jane Eyre", vm.VisibleBooks.Single().Title)
         vm.FilterText = "rosalind"
         Assert.Equal(2, vm.VisibleBooks.Count)
+        vm.FilterText = "classics collection"
+        Assert.Equal(2, vm.VisibleBooks.Count)
+        vm.FilterText = "no-such-book-rrr"
+        Assert.Empty(vm.VisibleBooks)
         vm.FilterText = ""
         Assert.Equal(12, vm.VisibleBooks.Count)
+    }
+
+    @Fact
+    func Toggle_Select_All_Visible_Preserves_Hidden_Selections() {
+        let vm = Loaded()
+        vm.SetSelection([]string{"B0FIX00002"})
+        Assert.False(vm.AllVisibleSelected)
+        vm.FilterText = "Austen"
+        Assert.Single(vm.VisibleBooks)
+        Assert.False(vm.AllVisibleSelected)
+
+        // Header select-all selects the visible match without dropping hidden selections.
+        vm.ToggleSelectAllVisible()
+        Assert.True(vm.AllVisibleSelected)
+        Assert.Equal(2, vm.SelectedCount)
+        Assert.True(vm.IsSelected("B0FIX00002"))
+        Assert.True(vm.IsSelected("B0FIX00001"))
+
+        // Clicking header select-all again unchecks only the visible rows.
+        vm.ToggleSelectAllVisible()
+        Assert.False(vm.AllVisibleSelected)
+        Assert.Equal(1, vm.SelectedCount)
+        Assert.True(vm.IsSelected("B0FIX00002"))
+        Assert.False(vm.IsSelected("B0FIX00001"))
     }
 
     @Fact
