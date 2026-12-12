@@ -21,8 +21,9 @@ jobs:
           - runtime: osx-arm64
             label: macOS-ARM64
             runner: macos-latest
+          # Goo (the desktop app) needs Apple silicon; Intel gets oahu-cli only.
           - runtime: osx-x64
-            label: macOS-x64
+            label: macOS-x64 (oahu-cli only)
             runner: macos-latest
 
     name: Build ${{ matrix.label }}
@@ -88,8 +89,11 @@ jobs:
       - name: Build
         run: dotnet build Oahu.slnx --configuration Release --no-restore
 
-      - name: Test (oahu-cli)
-        run: dotnet test tests/Oahu.Cli.Tests/Oahu.Cli.Tests.gsproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Test
+        run: dotnet test Oahu.slnx --configuration Release --no-build --logger "console;verbosity=normal"
+
+      - name: Desktop app smoke test
+        run: dotnet run --project src/Oahu.App/Oahu.App.gsproj --configuration Release --no-build -- --smoke-test
 
       - name: Create .app bundle, sign, and create DMG
         env:
@@ -122,7 +126,7 @@ jobs:
           fi
 
       - name: Upload DMG
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.runtime == 'osx-arm64'
         uses: actions/upload-artifact@v4
         with:
           name: Oahu-${{ matrix.runtime }}-dmg
@@ -169,8 +173,11 @@ jobs:
       - name: Build
         run: dotnet build Oahu.slnx --configuration Release --no-restore
 
-      - name: Test (oahu-cli)
-        run: dotnet test tests/Oahu.Cli.Tests/Oahu.Cli.Tests.gsproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Test
+        run: dotnet test Oahu.slnx --configuration Release --no-build --logger "console;verbosity=normal"
+
+      - name: Desktop app smoke test
+        run: dotnet run --project src/Oahu.App/Oahu.App.gsproj --configuration Release --no-build -- --smoke-test
 
       - name: Publish app
         run: |
@@ -194,8 +201,9 @@ jobs:
         include:
           - runtime: linux-x64
             label: Linux-x64
+          # Goo ships linux-x64 natives only; ARM64 gets oahu-cli only.
           - runtime: linux-arm64
-            label: Linux-ARM64
+            label: Linux-ARM64 (oahu-cli only)
 
     name: Build ${{ matrix.label }}
     runs-on: ubuntu-latest
@@ -220,8 +228,11 @@ jobs:
       - name: Build
         run: dotnet build Oahu.slnx --configuration Release --no-restore
 
-      - name: Test (oahu-cli)
-        run: dotnet test tests/Oahu.Cli.Tests/Oahu.Cli.Tests.gsproj --configuration Release --no-build --logger "console;verbosity=normal"
+      - name: Test
+        run: dotnet test Oahu.slnx --configuration Release --no-build --logger "console;verbosity=normal"
+
+      - name: Desktop app smoke test
+        run: dotnet run --project src/Oahu.App/Oahu.App.gsproj --configuration Release --no-build -- --smoke-test
 
       - name: Publish and package
         run: |

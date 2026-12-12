@@ -338,9 +338,9 @@ class JobScheduler : IJobService, IAsyncDisposable {
         }
         var entries List[PersistedJob]? = nil
         try {
-            entries = AtomicFile.ReadJson[List[PersistedJob]](path!!)
+            entries = AtomicFile.ReadJson[List[PersistedJob]](path)
         } catch (ex Exception) {
-            logger.LogWarning(ex, "Could not read active-jobs state file '{Path}'; ignoring.", path!!)
+            logger.LogWarning(ex, "Could not read active-jobs state file '{Path}'; ignoring.", path)
         }
         if entries != nil && entries.Count > 0 && history != nil {
             for e in entries {
@@ -364,9 +364,9 @@ class JobScheduler : IJobService, IAsyncDisposable {
             }
         }
         try {
-            File.Delete(path!!)
+            File.Delete(path)
         } catch (ex Exception) {
-            logger.LogWarning(ex, "Could not clear active-jobs state file '{Path}'.", path!!)
+            logger.LogWarning(ex, "Could not clear active-jobs state file '{Path}'.", path)
         }
     }
 

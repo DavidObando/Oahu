@@ -113,7 +113,7 @@ class ApplEnv {
             }
         }
 
-        private let _localDirectoryRoot string = Environment.GetFolderPath(
+        private var _localDirectoryRoot string = Environment.GetFolderPath(
             Environment.SpecialFolder.LocalApplicationData
         )
 
@@ -121,6 +121,17 @@ class ApplEnv {
             get {
                 return _localDirectoryRoot
             }
+        }
+
+        /// Route (cref:LocalApplDirectory) and its derivatives under another
+        /// root folder. The desktop app's UI snapshot mode uses this to keep
+        /// all data in a temporary folder. Same caveat as
+        /// (cref:OverrideApplName): call it before anything reads the paths.
+        func OverrideLocalDirectoryRoot(root string) {
+            if string.IsNullOrWhiteSpace(root) {
+                throw ArgumentException("root must not be null or empty", "root")
+            }
+            _localDirectoryRoot = root
         }
 
         prop LocalApplDirectory string -> Path.Combine(LocalDirectoryRoot, ApplName!!)

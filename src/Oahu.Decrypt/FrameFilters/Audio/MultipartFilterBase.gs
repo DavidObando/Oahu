@@ -51,7 +51,7 @@ open class MultipartFilterBase[TInput FrameEntry, TCallback Oahu.Decrypt.INewSpl
                 lastChunkIndex = input.Chunk!!.ChunkIndex
             }
         } else if currentSample >= startSample {
-            let newChunk = int64(input.Chunk!!.ChunkIndex) > lastChunkIndex
+            let newChunk = int64(input.Chunk.ChunkIndex) > lastChunkIndex
             if newChunk {
                 lastChunkIndex = input.Chunk!!.ChunkIndex
             }

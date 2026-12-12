@@ -182,7 +182,7 @@ class AudibleClient {
         aliasKey IProfileAliasKey?,
         getAccountAliasFunc((AccountAliasContext) -> bool)?
     ) IProfileAliasKey? {
-        Log(3, typeof(AudibleClient), () -> aliasKey?.ToString())
+        Log(3, typeof(AudibleClient), () -> aliasKey?.ToString() ?? "(null)")
         DisposeProfileAndApi()
         let resultKey IProfileAliasKey? = await FromFileAsync(aliasKey, getAccountAliasFunc)
         return resultKey
@@ -252,7 +252,7 @@ class AudibleClient {
         if !profileChanged && !aliasChanged {
             return false
         }
-        Log(3, this, () -> Authorize?.GetProfile(key)?.CreateAliasKey(BookLibrary, nil)?.ToString())
+        Log(3, this, () -> Authorize?.GetProfile(key)?.CreateAliasKey(BookLibrary, nil)?.ToString() ?? "(null)")
         DisposeProfileAndApi()
         let profiles IEnumerable[IProfile]? = await Authorize!!.GetRegisteredProfilesAsync()
         if profiles == nil {
@@ -337,10 +337,10 @@ class AudibleClient {
                 }
             }
         }
-        if !profiles!!.Any() {
+        if !profiles.Any() {
             return nil
         }
-        let profile = profiles!!.First()
+        let profile = profiles.First()
         await Authorize!!.RefreshTokenAsync(profile, true)
         let resultKey IProfileAliasKey? = SetProfile(profile, getAccountAliasFunc)
         return resultKey

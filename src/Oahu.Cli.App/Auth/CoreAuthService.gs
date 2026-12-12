@@ -245,7 +245,7 @@ class CoreAuthService : IAuthService {
         // src/Oahu.App/MainWindow.axaml.gs:155.
         try {
             let settings = CoreEnvironment.Settings
-            settings.DownloadSettings.Profile = ProfileAliasKey(newKey!!.Region, resolvedAlias!!)
+            settings.DownloadSettings.Profile = ProfileAliasKey(newKey!!.Region, resolvedAlias)
             settings.Save()
         } catch {
             // Settings unavailable (test wiring without CoreEnvironment.Initialize):

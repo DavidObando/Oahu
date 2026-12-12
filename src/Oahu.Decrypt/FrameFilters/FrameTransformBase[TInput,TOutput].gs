@@ -3,7 +3,7 @@ package Oahu.Decrypt.FrameFilters
 import System.Threading
 import System.Threading.Tasks
 
-open class FrameTransformBase[TInput, TOutput] : FrameFilterBase[TInput] {
+open class FrameTransformBase[TInput, TOutput class] : FrameFilterBase[TInput] {
     private var linked FrameFilterBase[TOutput]?
 
     open override func SetCancellationToken(cancellationToken CancellationToken) {

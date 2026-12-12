@@ -102,19 +102,19 @@ open class TfhdBox : FullBox {
         base.Render(file)
         file.WriteUInt32BE(TrackID)
         if (BaseDataOffset != nil) {
-            file.WriteInt64BE(BaseDataOffset!!)
+            file.WriteInt64BE(BaseDataOffset)
         }
         if (SampleDescriptionIndex != nil) {
-            file.WriteUInt32BE(SampleDescriptionIndex!!)
+            file.WriteUInt32BE(SampleDescriptionIndex)
         }
         if (DefaultSampleDuration != nil) {
-            file.WriteUInt32BE(DefaultSampleDuration!!)
+            file.WriteUInt32BE(DefaultSampleDuration)
         }
         if (DefaultSampleSize != nil) {
-            file.WriteUInt32BE(DefaultSampleSize!!)
+            file.WriteUInt32BE(DefaultSampleSize)
         }
         if (DefaultSampleFlags != nil) {
-            file.WriteUInt32BE(DefaultSampleFlags!!)
+            file.WriteUInt32BE(DefaultSampleFlags)
         }
     }
 }

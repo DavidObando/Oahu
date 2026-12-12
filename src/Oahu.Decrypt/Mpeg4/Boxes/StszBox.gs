@@ -91,11 +91,11 @@ open class StszBox : FullBox, IStszBox {
             file.WriteInt32BE(SampleSize)
             file.WriteUInt32BE(uint32(SampleCount))
             if sampleSizes32 != nil {
-                for size in sampleSizes32!! {
+                for size in sampleSizes32 {
                     file.WriteInt32BE(size)
                 }
             } else if sampleSizes16 != nil {
-                for size in sampleSizes16!! {
+                for size in sampleSizes16 {
                     file.WriteInt32BE(size)
                 }
             }

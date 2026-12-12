@@ -109,12 +109,12 @@ class CoverArt {
                                 if File.Exists(path) {
                                     continue
                                 }
-                                let bytes = await http.GetByteArrayAsync(url!!).ConfigureAwait(false)
+                                let bytes = await http.GetByteArrayAsync(url).ConfigureAwait(false)
                                 let dir = Path.GetDirectoryName(path)
                                 if !string.IsNullOrEmpty(dir) {
                                     Directory.CreateDirectory(dir)
                                 }
-                                File.WriteAllBytes(path!!, bytes)
+                                File.WriteAllBytes(path, bytes)
                                 await Task.Delay(150).ConfigureAwait(false)
                             } catch {
                                 // Skip this cover; keep walking. Transient network

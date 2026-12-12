@@ -1,21 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?><Project Sdk="Gsharp.NET.Sdk">
 
+  <!-- Oahu desktop app on Goo (Vulkan; MoltenVK on macOS). Logic lives in Oahu.Presentation. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <RootNamespace>Oahu.App.Avalonia</RootNamespace>
+    <RootNamespace>Oahu.App</RootNamespace>
     <AssemblyName>Oahu</AssemblyName>
     <ApplicationIcon>Resources\audio.ico</ApplicationIcon>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <NoWarn>$(NoWarn);CA1416;IL2026;IL2037;IL2104</NoWarn>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" />
-    <PackageReference Include="Avalonia.Desktop" />
-    <PackageReference Include="Avalonia.Fonts.Inter" />
-    <PackageReference Include="Avalonia.Themes.Fluent" />
-    <!-- Pin to patched version to address NU1903 (GHSA-xrw6-gwf8-vvr9 / CVE-2026-39959); pulled in transitively by Avalonia.Desktop on Linux. -->
+    <PackageReference Include="Goo" />
+    <PackageReference Include="Goo.Widgets" />
+    <PackageReference Include="Goo.Accessibility" />
     <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
 
@@ -24,7 +23,11 @@
     <ProjectReference Include="../Oahu.Data/Oahu.Data.gsproj" />
     <ProjectReference Include="../Oahu.Core/Oahu.Core.gsproj" />
     <ProjectReference Include="../Oahu.SystemManagement/Oahu.SystemManagement.gsproj" />
-    <ProjectReference Include="../Oahu.UI/Oahu.UI.gsproj" />
+    <ProjectReference Include="../Oahu.Presentation/Oahu.Presentation.gsproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Fonts/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

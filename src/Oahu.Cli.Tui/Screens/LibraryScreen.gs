@@ -117,11 +117,11 @@ class LibraryScreen : ITabScreen {
             Style.Plain
         }
         let pane = FixedHeight(
-            Widgets.Backdrop(RenderDetail(detailWidth - 4, height), paneColor, padLeft: 2, padRight: 2, padTop: 1),
+            Backdrop(RenderDetail(detailWidth - 4, height), paneColor, padLeft: 2, padRight: 2, padTop: 1),
             height,
             paneFill
         )
-        return Widgets.SideBySide(list, listWidth, 1, pane, detailWidth, nil)
+        return SideBySide(list, listWidth, 1, pane, detailWidth, nil)
     }
 
     private func RenderList(width int32, height int32) IRenderable {
@@ -202,7 +202,7 @@ class LibraryScreen : ITabScreen {
             "$pointer $mark [$style]${Markup.Escape(titleCell)}[/] [$tertiary]${Markup.Escape(authorCell)}[/][$tertiary]${Markup.Escape(runtimeCell)}[/]"
             if isCursor && Tokens.HasBackdrop {
                 // Full-width highlight for the cursor row.
-                lines.Add(Widgets.Backdrop(Markup(rowText), cursorBg, padLeft: 2, padRight: 1))
+                lines.Add(Backdrop(Markup(rowText), cursorBg, padLeft: 2, padRight: 1))
             } else {
                 lines.Add(Padder(Markup(rowText)).Padding(2, 0, 0, 0))
             }
@@ -247,12 +247,12 @@ class LibraryScreen : ITabScreen {
                     lines.Add(Markup(TerminalGraphics.Marker(row, coverWidth)))
                 }
                 lines.Add(Markup(" "))
-            } else if cover.State == Widgets.CoverArt.CoverState.Ready && cover.Lines != nil {
+            } else if cover.State == CoverArt.CoverState.Ready && cover.Lines != nil {
                 for line in cover.Lines {
                     lines.Add(Markup(line))
                 }
                 lines.Add(Markup(" "))
-            } else if cover.State == Widgets.CoverArt.CoverState.Pending {
+            } else if cover.State == CoverArt.CoverState.Pending {
                 coverPending = true
                 let ph = String('░', Math.Max(1, coverWidth))
                 for var r = 0; r < Math.Max(1, coverWidth / 2); r++ {
@@ -465,7 +465,7 @@ class LibraryScreen : ITabScreen {
             return
         }
         let covers = allItems.Select((i LibraryItem) -> (Path: i.CoverImagePath, Url: i.CoverImageUrl)).ToArray()
-        Widgets.CoverArt.Prefetch(covers)
+        CoverArt.Prefetch(covers)
     }
 
     /// Background task spawned by `q`; exposed for tests.

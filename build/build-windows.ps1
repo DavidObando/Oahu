@@ -3,9 +3,9 @@
     Build script for Oahu on Windows.
 
 .DESCRIPTION
-    Publishes the cross-platform Avalonia application
-    (Connect.app.avalonia.core) as a self-contained deployment for Windows
-    and optionally creates an Inno Setup installer.
+    Publishes the Oahu desktop app (Goo, src/Oahu.App) and oahu-cli as a
+    self-contained deployment for Windows and optionally creates an Inno
+    Setup installer.
 
 .PARAMETER Configuration
     Build configuration (Release or Debug). Default: Release.
@@ -40,7 +40,7 @@
 
 .EXAMPLE
     .\build-windows.ps1
-    # Publishes the Avalonia app as a Release build for win-x64 to ./artifacts.
+    # Publishes the desktop app as a Release build for win-x64 to ./artifacts.
 
 .EXAMPLE
     .\build-windows.ps1 -Configuration Debug -Runtime win-arm64

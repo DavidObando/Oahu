@@ -57,7 +57,7 @@ class SelectList[T] {
             } else {
                 " "
             }
-            let selected = if SelectedIndices != nil && SelectedIndices!!.Contains(i) {
+            let selected = if SelectedIndices != nil && SelectedIndices.Contains(i) {
                 "[${Tokens.StatusSuccess.Value.ToMarkup()}]${Markup.Escape(filled)}[/]"
             } else {
                 "[${Tokens.TextTertiary.Value.ToMarkup()}]${Markup.Escape(empty)}[/]"

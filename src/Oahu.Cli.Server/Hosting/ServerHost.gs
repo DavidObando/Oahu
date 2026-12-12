@@ -237,7 +237,7 @@ class ServerHost {
                     if !string.IsNullOrEmpty(options.UnixSocketPath) && !OperatingSystem.IsWindows() {
                         try {
                             File.SetUnixFileMode(
-                                options.UnixSocketPath!!,
+                                options.UnixSocketPath,
                                 UnixFileMode.UserRead | UnixFileMode.UserWrite
                             )
                         } catch (ex Exception) {
@@ -262,7 +262,7 @@ class ServerHost {
                 }
                 return ExitCodes.Success
             } catch (OperationCanceledException) {
-                return ExitCodes.Success
+                // Fall through (gsharp#6476: a catch that exits after an await skips this try's finally).
             } finally {
                 if httpApp != nil {
                     await httpApp.DisposeAsync().ConfigureAwait(false)
@@ -276,6 +276,7 @@ class ServerHost {
                     } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 }
             }
+            return ExitCodes.Success
         }
 
         /// Shared DI registration for both stdio MCP and HTTP REST.

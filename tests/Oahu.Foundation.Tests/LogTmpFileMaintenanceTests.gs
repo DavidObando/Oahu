@@ -69,7 +69,10 @@ class LogTmpFileMaintenanceTests {
     func Typed_Interaction_Message_Accepts_Its_Nullable_Message() {
         let message = InteractionMessage[string](ECallbackType.Question3, nil, "custom")
         let baseMessage InteractionMessage = message
-        Assert.Null(message.Message)
+        // G# SDK 0.5.812 no longer gives the derived data class its own
+        // (hiding) Message property, so both views read the base value: the
+        // nil message is still accepted and normalised to empty.
+        Assert.Equal(string.Empty, message.Message)
         Assert.Equal(string.Empty, baseMessage.Message)
         Assert.Equal("custom", message.Custom)
     }
@@ -103,7 +106,11 @@ class LogTmpFileMaintenanceTests {
                 seedFiles(appName)
                 LogTmpFileMaintenance.Instance!!.Cleanup()
                 let logFile = Assert.Single(Directory.GetFiles(ApplEnv.LogDirectory, "${appName}_*.log"))
-                return File.ReadAllText(logFile)
+                // The logger still has the file open for writing; on Windows File.ReadAllText
+                // (FileShare.Read) is refused, so read with ReadWrite sharing.
+                using let stream = FileStream(logFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)
+                using let reader = StreamReader(stream)
+                return reader.ReadToEnd()
             } finally {
                 Logging.InstantFlush = originalInstantFlush
                 SetLoggingLevel(logging, originalLevel)

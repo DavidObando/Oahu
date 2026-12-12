@@ -9,6 +9,7 @@ import System
 import System.Collections.Generic
 import System.IO
 import System.Linq
+import System.Runtime.ExceptionServices
 import System.Threading
 import System.Threading.Tasks
 
@@ -67,21 +68,25 @@ internal open class ChunkReader : IChunkReader {
         }
         OnInitialProgress()
         let token = cancellationSource.Token
+        // gsharp#6476: a catch that exits after an await skips this try's finally;
+        // capture the failure, let the finally complete the filters, then rethrow.
+        var failure ExceptionDispatchInfo? = nil
         try {
             for c in EnumerateChunks() {
                 let chunkData Memory[uint8] = [c.ChunkSize]uint8
                 await InputStream.ReadNextChunkAsync(c.ChunkOffset, chunkData, token)
                 await DispatchChunk(c, chunkData, token)
             }
-        } catch (OperationCanceledException) { } catch {
+        } catch (OperationCanceledException) { } catch (e Exception) {
             cancellationSource.Cancel()
-            rethrow
+            failure = ExceptionDispatchInfo.Capture(e)
         } finally {
             OnFinalProgress()
             // Always call CompleteAsync() on all filters so that every
             // FilterLoop gets awaited and any exceptions are thrown.
             await Task.WhenAll(TrackEntries.Values.Select((e TrackEntry) -> e.FirstFilter.CompleteAsync()))
         }
+        failure?.Throw()
     }
 
     protected open func EnumerateChunks() IEnumerable[ChunkEntry] {

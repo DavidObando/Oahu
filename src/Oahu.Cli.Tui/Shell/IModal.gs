@@ -24,7 +24,7 @@ interface IModal {
 }
 
 /// A modal that produces a typed result.
-interface IModal[T] : Oahu.Cli.Tui.Shell.IModal {
+interface IModal[T class] : Oahu.Cli.Tui.Shell.IModal {
     /// The result produced by the modal (valid only when (cref:IModal.IsComplete) and not cancelled).
     prop Result T? {
         get;

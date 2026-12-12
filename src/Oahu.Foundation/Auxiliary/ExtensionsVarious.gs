@@ -436,7 +436,7 @@ func (type Type?) PrettyName(level int32? = nil, fullName bool = false) string? 
         }
     }
     let nargs = type!!.GetGenericArguments().Length
-    if nargs == 0 || ((level != nil) && nargs > level!!) {
+    if nargs == 0 || ((level != nil) && nargs > level) {
         return TypeName()
     }
     let genericArguments = type!!.GetGenericArguments()

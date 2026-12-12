@@ -259,10 +259,10 @@ class HistoryCommand {
         }
 
         private func StatusMatches(phase JobPhase, wanted string?) bool {
-            if string.IsNullOrEmpty(wanted) || wanted!!.Equals("all", StringComparison.OrdinalIgnoreCase) {
+            if string.IsNullOrEmpty(wanted) || wanted.Equals("all", StringComparison.OrdinalIgnoreCase) {
                 return true
             }
-            return switch wanted!!.ToLowerInvariant() {
+            return switch wanted.ToLowerInvariant() {
                 case "completed": phase == JobPhase.Completed
                 case "failed": phase == JobPhase.Failed
                 case "canceled" or "cancelled": phase == JobPhase.Canceled

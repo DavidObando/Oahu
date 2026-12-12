@@ -7,7 +7,7 @@ import System.Linq
 import System.Text
 
 open class Frame {
-    init(header Header, parent Frame) {
+    init(header Header, parent Frame?) {
         Children = List[Frame]()
         Header = header
         Parent = parent
@@ -25,9 +25,9 @@ open class Frame {
         init;
     }
 
-    open prop Version uint16 -> Parent.Version
+    open prop Version uint16 -> Parent!!.Version
 
-    protected prop Parent Frame {
+    protected prop Parent Frame? {
         get;
         init;
     }

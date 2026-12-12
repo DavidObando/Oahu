@@ -84,11 +84,11 @@ open class SaioBox : FullBox, ISaioBox {
         }
         file.WriteInt32BE(EntryCount)
         if offsets32 != nil {
-            for offset in offsets32!! {
+            for offset in offsets32 {
                 file.WriteUInt32BE(offset)
             }
         } else if offsets64 != nil {
-            for offset in offsets64!! {
+            for offset in offsets64 {
                 file.WriteInt64BE(offset)
             }
         }

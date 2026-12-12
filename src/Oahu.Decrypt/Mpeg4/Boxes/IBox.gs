@@ -25,7 +25,7 @@ interface IBox : IDisposable {
 
     func GetFreeBoxes() List[FreeBox];
 
-    func GetChild[T IBox]() T?;
+    func GetChild[T IBox class]() T?;
 
     func GetChildren[T IBox]() IEnumerable[T];
 }

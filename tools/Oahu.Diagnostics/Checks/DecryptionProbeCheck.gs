@@ -30,24 +30,24 @@ class DecryptionProbeCheck {
                 return results
             }
             // Validate key/IV format
-            if key!!.Length != 32 || !IsHex(key!!) {
+            if key.Length != 32 || !IsHex(key) {
                 results.Add(
                     DiagnosticCheck{
                         Id: "decrypt-key-format",
                         Title: "Key format validation",
                         Severity: DiagSeverity.Error,
-                        Detail: "Key must be 32 hex characters (16 bytes). Got ${key!!.Length} chars."
+                        Detail: "Key must be 32 hex characters (16 bytes). Got ${key.Length} chars."
                     }
                 )
                 return results
             }
-            if iv!!.Length != 32 || !IsHex(iv!!) {
+            if iv.Length != 32 || !IsHex(iv) {
                 results.Add(
                     DiagnosticCheck{
                         Id: "decrypt-iv-format",
                         Title: "IV format validation",
                         Severity: DiagSeverity.Error,
-                        Detail: "IV must be 32 hex characters (16 bytes). Got ${iv!!.Length} chars."
+                        Detail: "IV must be 32 hex characters (16 bytes). Got ${iv.Length} chars."
                     }
                 )
                 return results
@@ -64,7 +64,7 @@ class DecryptionProbeCheck {
             try {
                 using let stream = File.OpenRead(filePath)
                 using let aax = AaxFile(stream)
-                aax.SetDecryptionKey(key!!, iv!!)
+                aax.SetDecryptionKey(key, iv)
                 results.Add(
                     DiagnosticCheck{
                         Id: "decrypt-setkey",

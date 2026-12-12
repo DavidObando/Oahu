@@ -29,7 +29,7 @@ open class ArgParser {
             return false
         }
         let key = "-" + tag
-        for arg in args!! {
+        for arg in args {
             if arg.StartsWith(key, ignoreCase, CultureInfo.InvariantCulture) {
                 return true
             }
@@ -43,7 +43,7 @@ open class ArgParser {
             return erg
         }
         let key = "-" + tag + "="
-        for arg in args!! {
+        for arg in args {
             if arg.StartsWith(key, ignoreCase, CultureInfo.InvariantCulture) {
                 if arg.Length > key.Length {
                     erg = arg.Substring(key.Length, arg.Length - key.Length)
@@ -59,7 +59,7 @@ open class ArgParser {
             return false
         }
         let key = "-" + tag
-        return args!!.Where((x string) -> x.StartsWith(key, StringComparison.InvariantCultureIgnoreCase)).Any()
+        return args.Where((x string) -> x.StartsWith(key, StringComparison.InvariantCultureIgnoreCase)).Any()
     }
 
     func FindArg(tag string, defaultArgVal string) string? {

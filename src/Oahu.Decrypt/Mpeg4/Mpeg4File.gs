@@ -293,10 +293,10 @@ open class Mpeg4File : IDisposable {
 
     protected open func CalculateBitrate() uint32 {
         let totalSize = Moov.AudioTrack.Mdia.Minf.Stbl.Stsz?.TotalSize
-        return if !(totalSize != nil) || totalSize!!== int64(0) {
+        return if !(totalSize != nil) || totalSize== int64(0) {
             uint32(0)
         } else {
-            uint32(Math.Round(float64(totalSize!!* int64(8)) / Duration.TotalSeconds, 0))
+            uint32(Math.Round(float64(totalSize* int64(8)) / Duration.TotalSeconds, 0))
         }
     }
 

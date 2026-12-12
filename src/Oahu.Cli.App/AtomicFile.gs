@@ -50,7 +50,7 @@ class AtomicFile {
         }
 
         /// Read JSON from [`path`](paramref), returning `default` if the file does not exist.
-        func ReadJson[T](path string, options JsonSerializerOptions? = nil) T? {
+        func ReadJson[T class](path string, options JsonSerializerOptions? = nil) T? {
             if !File.Exists(path) {
                 return default(T?)
             }

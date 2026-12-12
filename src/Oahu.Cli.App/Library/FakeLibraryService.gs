@@ -22,20 +22,20 @@ class FakeLibraryService : ILibraryService {
         cancellationToken.ThrowIfCancellationRequested()
         filter ??= LibraryFilter()
         var q IEnumerable[LibraryItem] = items
-        if filter!!.AvailableOnly {
+        if filter.AvailableOnly {
             q = q.Where((i LibraryItem) -> i.IsAvailable)
         }
-        if !string.IsNullOrWhiteSpace(filter!!.Search) {
+        if !string.IsNullOrWhiteSpace(filter.Search) {
             q = q.Where((i LibraryItem) -> i.Title.Contains(filter!!.Search!!, StringComparison.OrdinalIgnoreCase))
         }
-        if !string.IsNullOrWhiteSpace(filter!!.Author) {
+        if !string.IsNullOrWhiteSpace(filter.Author) {
             q = q.Where(
                 (i LibraryItem) -> i.Authors.Any(
                     (a string) -> a.Contains(filter!!.Author!!, StringComparison.OrdinalIgnoreCase)
                 )
             )
         }
-        if !string.IsNullOrWhiteSpace(filter!!.Series) {
+        if !string.IsNullOrWhiteSpace(filter.Series) {
             q = q.Where((i LibraryItem) -> string.Equals(i.Series, filter!!.Series, StringComparison.OrdinalIgnoreCase))
         }
         return Task.FromResult[IReadOnlyList[LibraryItem]](q.ToArray())

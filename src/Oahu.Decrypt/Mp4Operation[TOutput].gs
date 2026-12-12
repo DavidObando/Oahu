@@ -5,7 +5,7 @@ import System.Runtime.CompilerServices
 import System.Threading
 import System.Threading.Tasks
 
-open class Mp4Operation[TOutput] : Oahu.Decrypt.Mp4Operation {
+open class Mp4Operation[TOutput class?] : Oahu.Decrypt.Mp4Operation {
     private let continuationFunc(Task) -> TOutput?
     private var continuation Task[TOutput?]?
 

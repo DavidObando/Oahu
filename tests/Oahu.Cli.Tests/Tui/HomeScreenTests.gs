@@ -306,7 +306,7 @@ class HomeScreenTests : IDisposable {
             var state = state
             state ??= AppShellState()
             return HomeScreen(
-                state!!,
+                state,
                 func () IAuthService {
                     return HomeScreenTests.FakeAuthService()
                 },
