@@ -106,7 +106,11 @@ class LogTmpFileMaintenanceTests {
                 seedFiles(appName)
                 LogTmpFileMaintenance.Instance!!.Cleanup()
                 let logFile = Assert.Single(Directory.GetFiles(ApplEnv.LogDirectory, "${appName}_*.log"))
-                return File.ReadAllText(logFile)
+                // The logger still has the file open for writing; on Windows File.ReadAllText
+                // (FileShare.Read) is refused, so read with ReadWrite sharing.
+                using let stream = FileStream(logFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)
+                using let reader = StreamReader(stream)
+                return reader.ReadToEnd()
             } finally {
                 Logging.InstantFlush = originalInstantFlush
                 SetLoggingLevel(logging, originalLevel)
