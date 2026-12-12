@@ -27,8 +27,9 @@ Oahu ships two independent front-ends — a graphical app and a terminal app —
 The desktop app (`Oahu.App`) is built with [Goo](https://github.com/obselate/goo), a GPU-rendered UI
 library written in G#. Browse and filter your library, check titles to queue them, and watch each
 download, decryption and export in the Downloads view. A setup wizard signs you in to Audible. The
-app has a dark ("Deck") and a light ("Daylight") theme that follow the system by default, and it
-honours the system's high-contrast and reduced-motion settings.
+app ships five themes ("Deck", "Unit-01", "Unit-02", "Mono", and "Daylight") that follow the system
+by default, optional bilingual telemetry micro-tags, and honours the system's high-contrast and
+reduced-motion settings.
 
 ### CLI + TUI (`oahu-cli`)
 

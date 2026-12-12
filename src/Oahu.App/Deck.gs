@@ -37,7 +37,10 @@ data class Palette(
 
 enum ThemeChoice {
     Deck,
-    Daylight
+    Daylight,
+    Unit01,
+    Unit02,
+    Mono
 }
 
 /// Fonts bundled in Fonts/ (all SIL OFL 1.1).
@@ -160,6 +163,134 @@ class Palettes {
                 Color.Hex(0xB3140F), Color.Hex(0xB3140F), Color.Hex(0xFFFFFF),
                 Color.Rgba(0, 0, 0, 31), FromAccent(Accents.Daylight, defaultDaylightAccent, Color.Hex(0xA9763F), Color.Hex(0xF6F3EE), 0.7),
                 Color.Hex(0x9A938B), Color.Hex(0xFFFFFF), Color.Hex(0xEAE4DA))
+        }
+
+        /// Eva Unit-01: deep obsidian-violet ground, electric violet accent, acid-mint nominal.
+        func Unit01(highContrast bool) Palette {
+            if highContrast {
+                return Palette(
+                    "unit01-hc", true, true,
+                    Color.Hex(0x000000), Color.Hex(0x000000), Color.Hex(0x0D0D0D), Color.Hex(0x000000),
+                    Color.Hex(0x2B1452),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xE6E6E6),
+                    Color.Hex(0xC299FF), Color.Hex(0x000000),
+                    Color.Hex(0x6CF5AA), Color.Hex(0x8CC0FF),
+                    Color.Hex(0xFFD84A), Color.Hex(0xFFD84A), Color.Hex(0x000000),
+                    Color.Hex(0xFF7A8F), Color.Hex(0xD02442), Color.Hex(0xFFFFFF),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xFFFFFF),
+                    Color.Hex(0x9A9A9A), Color.Hex(0x000000), Color.Hex(0x1A1A1A))
+            }
+            return Palette(
+                "unit01", true, false,
+                Color.Hex(0x09080F), Color.Hex(0x110F1B), Color.Hex(0x191627), Color.Hex(0x141220),
+                Color.Hex(0x22183A),
+                Color.Hex(0xEFEAF8), Color.Hex(0xA69EC0),
+                Color.Hex(0xA970FF), Color.Hex(0x09080F),
+                Color.Hex(0x5EF09E), Color.Hex(0x78B4FF),
+                Color.Hex(0xF5C542), Color.Hex(0xF5C542), Color.Hex(0x09080F),
+                Color.Hex(0xFF647C), Color.Hex(0xC82038), Color.Hex(0xFFFFFF),
+                Color.Rgba(255, 255, 255, 31), Color.Hex(0x6A48A8),
+                Color.Hex(0x6D6682), Color.Hex(0x0D0B14), Color.Hex(0x211D32))
+        }
+
+        /// Eva Unit-02: warm obsidian ground, vermilion accent, gold-amber secondary.
+        func Unit02(highContrast bool) Palette {
+            if highContrast {
+                return Palette(
+                    "unit02-hc", true, true,
+                    Color.Hex(0x000000), Color.Hex(0x000000), Color.Hex(0x0D0D0D), Color.Hex(0x000000),
+                    Color.Hex(0x42140D),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xE6E6E6),
+                    Color.Hex(0xFF7A66), Color.Hex(0x000000),
+                    Color.Hex(0x6CF5AA), Color.Hex(0xFFD84A),
+                    Color.Hex(0xFFD84A), Color.Hex(0xFFD84A), Color.Hex(0x000000),
+                    Color.Hex(0xFF7A70), Color.Hex(0xD0241D), Color.Hex(0xFFFFFF),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xFFFFFF),
+                    Color.Hex(0x9A9A9A), Color.Hex(0x000000), Color.Hex(0x1A1A1A))
+            }
+            return Palette(
+                "unit02", true, false,
+                Color.Hex(0x0D0808), Color.Hex(0x161010), Color.Hex(0x201616), Color.Hex(0x1A1212),
+                Color.Hex(0x331614),
+                Color.Hex(0xF4EAE6), Color.Hex(0xB5A19C),
+                Color.Hex(0xF25438), Color.Hex(0x0D0808),
+                Color.Hex(0x5EE39B), Color.Hex(0xF5B842),
+                Color.Hex(0xF5C542), Color.Hex(0xF5C542), Color.Hex(0x0D0808),
+                Color.Hex(0xFF6B5E), Color.Hex(0xC8201A), Color.Hex(0xFFFFFF),
+                Color.Rgba(255, 255, 255, 31), Color.Hex(0x9A3828),
+                Color.Hex(0x7A6965), Color.Hex(0x110B0B), Color.Hex(0x281B1B))
+        }
+
+        /// Zero-hue tactical greyscale (MAGI Mono): state conveyed by icon, border weight, and text.
+        func Mono(highContrast bool) Palette {
+            if highContrast {
+                return Palette(
+                    "mono-hc", true, true,
+                    Color.Hex(0x000000), Color.Hex(0x000000), Color.Hex(0x0D0D0D), Color.Hex(0x000000),
+                    Color.Hex(0x2C2C2C),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xE6E6E6),
+                    Color.Hex(0xFFFFFF), Color.Hex(0x000000),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xDCDCDC),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xFFFFFF), Color.Hex(0x000000),
+                    Color.Hex(0xFFFFFF), Color.Hex(0x404040), Color.Hex(0xFFFFFF),
+                    Color.Hex(0xFFFFFF), Color.Hex(0xFFFFFF),
+                    Color.Hex(0x9A9A9A), Color.Hex(0x000000), Color.Hex(0x1C1C1C))
+            }
+            return Palette(
+                "mono", true, false,
+                Color.Hex(0x080808), Color.Hex(0x111111), Color.Hex(0x1A1A1A), Color.Hex(0x141414),
+                Color.Hex(0x262626),
+                Color.Hex(0xF0F0F0), Color.Hex(0xA0A0A0),
+                Color.Hex(0xEAEAEA), Color.Hex(0x080808),
+                Color.Hex(0xD8D8D8), Color.Hex(0xBDBDBD),
+                Color.Hex(0xE0E0E0), Color.Hex(0xE0E0E0), Color.Hex(0x080808),
+                Color.Hex(0xFFFFFF), Color.Hex(0x383838), Color.Hex(0xFFFFFF),
+                Color.Rgba(255, 255, 255, 31), Color.Hex(0x6E6E6E),
+                Color.Hex(0x666666), Color.Hex(0x0C0C0C), Color.Hex(0x222222))
+        }
+
+        func For(choice ThemeChoice, highContrast bool) Palette {
+            return switch choice {
+                case ThemeChoice.Daylight: Daylight(highContrast)
+                case ThemeChoice.Unit01: Unit01(highContrast)
+                case ThemeChoice.Unit02: Unit02(highContrast)
+                case ThemeChoice.Mono: Mono(highContrast)
+                default: Deck(highContrast)
+            }
+        }
+
+        func ParseTheme(name string?) ThemeChoice? {
+            guard let n = name else {
+                return nil
+            }
+            return switch n.Trim().ToLowerInvariant() {
+                case "deck": ThemeChoice.Deck
+                case "daylight": ThemeChoice.Daylight
+                case "unit01": ThemeChoice.Unit01
+                case "unit02": ThemeChoice.Unit02
+                case "mono": ThemeChoice.Mono
+                default: nil
+            }
+        }
+
+        func ThemeId(choice ThemeChoice) string {
+            return switch choice {
+                case ThemeChoice.Daylight: "daylight"
+                case ThemeChoice.Unit01: "unit01"
+                case ThemeChoice.Unit02: "unit02"
+                case ThemeChoice.Mono: "mono"
+                default: "deck"
+            }
+        }
+
+        func ThemeLabel(choice ThemeChoice) string {
+            return switch choice {
+                case ThemeChoice.Daylight: "Daylight"
+                case ThemeChoice.Unit01: "Unit-01"
+                case ThemeChoice.Unit02: "Unit-02"
+                case ThemeChoice.Mono: "Mono"
+                default: "Deck"
+            }
         }
 
         /// Build the Goo theme: core element defaults plus the Goo.Widgets token set,

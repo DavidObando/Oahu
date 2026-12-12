@@ -172,17 +172,32 @@ class ShellViewModel : ObservableObject {
 
     // ---- theme ------------------------------------------------------------------------
 
-    /// Saved UI theme: "system", "deck" or "daylight".
+    /// Saved UI theme: "system", "deck", "daylight", "unit01", "unit02", or "mono".
     prop ThemePreference string {
         get { return uiStore?.Current.Theme ?? "system" }
         set {
             guard let store = uiStore else {
                 return
             }
-            let v = if value == "deck" || value == "daylight" { value } else { "system" }
+            let v = UiPreferences.NormalizeTheme(value)
             if store.Current.Theme != v {
                 store.Current.Theme = v
                 OnPropertyChanged("ThemePreference")
+                let _ = store.SaveAsync()
+            }
+        }
+    }
+
+    /// Whether to display bilingual Japanese telemetry micro-tags in chrome headers.
+    prop BilingualTagsPreference bool {
+        get { return uiStore?.Current.BilingualTags ?? true }
+        set {
+            guard let store = uiStore else {
+                return
+            }
+            if store.Current.BilingualTags != value {
+                store.Current.BilingualTags = value
+                OnPropertyChanged("BilingualTagsPreference")
                 let _ = store.SaveAsync()
             }
         }

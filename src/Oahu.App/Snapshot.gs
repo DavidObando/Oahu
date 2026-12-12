@@ -25,7 +25,8 @@ partial class Shell {
         } catch (e Exception) {
             Console.Error.WriteLine("Startup failed: " + e.Message)
         }
-        let contrasts = if forceContrast { []bool{true} } else { []bool{false, true} }
+        let hcOnly = forceContrast
+        let contrasts = if hcOnly { []bool{true} } else { []bool{false, true} }
         let themes = []ThemeChoice{ThemeChoice.Deck, ThemeChoice.Daylight}
         for hc in contrasts {
             forceContrast = hc
@@ -33,6 +34,15 @@ partial class Shell {
                 SetTheme(t, false)
                 let prefix = ThemeName(t) + (if hc { "-hc" } else { "" }) + "-"
                 await CaptureThemeAsync(dir, prefix)
+            }
+        }
+        if !hcOnly {
+            forceContrast = false
+            for extra in []ThemeChoice{ThemeChoice.Unit01, ThemeChoice.Unit02, ThemeChoice.Mono} {
+                SetTheme(extra, false)
+                page = "library"
+                library.ShowBook("B0FIX00003")
+                await CaptureAsync(dir, ThemeName(extra) + "-library")
             }
         }
         Console.WriteLine("Snapshots written to " + dir)

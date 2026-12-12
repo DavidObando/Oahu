@@ -120,7 +120,7 @@ partial class Shell {
             MinHeight: 0.0,
             Container{Flex: 1.0, MinHeight: 0.0, BooksGrid()},
             footer,
-        }, nil, true, "books")
+        }, nil, true, "books", "01", "蔵書")
         return Column{
             Flex: 1.0,
             MinHeight: 0.0,
@@ -252,7 +252,7 @@ partial class Shell {
             return Ui.Panel(p, "Details", nil, Column{
                 Padding: 16.0,
                 Ui.Body(if vm.IsSignedIn { "Select a book to see its details." } else { "No book selected." }, p.Muted, 13.5),
-            }, nil, true, "detail")
+            }, nil, true, "detail", "02", "詳細")
         }
         RequestCover(book)
         let facts = Column{
@@ -296,10 +296,42 @@ partial class Shell {
             MinHeight: 0.0,
             OverflowY: Overflow.Scroll,
             body,
-        }, nil, true, "detail")
+        }, nil, true, "detail", "02", "詳細")
     }
 
     // ---- downloads ----------------------------------------------------------------
+
+    private func DownloadPipelineStages() []TriadStage {
+        var dlActive = false
+        var decActive = false
+        var outActive = false
+        var anyError = false
+        var doneCount = 0
+        for item in downloads.Items {
+            let st = item.State
+            if st == EConversionState.Download || st == EConversionState.LicenseGranted || st == EConversionState.Downloading {
+                dlActive = true
+            } else if st == EConversionState.LocalLocked || st == EConversionState.Unlocking {
+                decActive = true
+            } else if st == EConversionState.Converting || st == EConversionState.LocalUnlocked || st == EConversionState.Exported || st == EConversionState.Converted {
+                outActive = true
+                if BookItem.IsDone(st) {
+                    doneCount += 1
+                }
+            } else if st == EConversionState.DownloadError || st == EConversionState.LicenseDenied || st == EConversionState.UnlockingFailed || st == EConversionState.ConversionError {
+                anyError = true
+            }
+        }
+        let running = downloads.IsRunning
+        let s1 = if anyError && !dlActive { PlateState.Alert } else if dlActive { PlateState.Busy } else if running || doneCount > 0 { PlateState.Nominal } else { PlateState.Standby }
+        let s2 = if decActive { PlateState.Busy } else if doneCount > 0 { PlateState.Nominal } else { PlateState.Standby }
+        let s3 = if outActive && running { PlateState.Busy } else if doneCount > 0 { PlateState.Nominal } else { PlateState.Standby }
+        return []TriadStage{
+            TriadStage("01", "Audible", if dlActive { "Receiving" } else if running { "Linked" } else { "Standby" }, s1),
+            TriadStage("02", "Decrypt", if decActive { "Unlocking" } else if doneCount > 0 { "Verified" } else { "Standby" }, s2),
+            TriadStage("03", if settings.ExportToAax { "M4B · AAX" } else { "M4B" }, if doneCount > 0 { "${doneCount} ready" } else if outActive { "Writing" } else { "Standby" }, s3),
+        }
+    }
 
     private func DownloadsPage() Blob {
         let running = downloads.IsRunning
@@ -312,19 +344,6 @@ partial class Shell {
             Ui.Btn(p, "Remove selected", () -> downloads.RemoveSelected(), BtnKind.Ghost, !downloads.CanRemoveSelected, Icons.Trash),
             Ui.Spacer(),
             Ui.Mono("${downloads.QueuedCount} item(s) queued", p.Muted, 12.5),
-        }
-        let overall = Row{
-            Padding: Edges(10.0, 12.0),
-            Gap: 12.0,
-            AlignItems: AlignItems.Center,
-            FlexShrink: 0.0,
-            BackgroundColor: p.Surface,
-            BorderWidth: Edges{Top: 1.0},
-            BorderColor: Edges[Color]{Top: p.Line},
-            Ui.Caps("Overall", p.Muted, 12.0),
-            Container{Width: 260.0, FlexShrink: 0.0, FlexDirection: FlexDirection.Row, Ui.LevelBar(p, downloads.OverallProgress, 24, 12.0)},
-            Text{Content: "${int32(downloads.OverallProgress * 100.0),3}%", FontFamily: Fonts.Mono, FontSize: 13.0, Color: p.Ink, Width: 44.0, FlexShrink: 0.0, TextWrap: TextWrap.NoWrap},
-            Ui.Mono(downloads.OverallStatusText, p.Muted, 12.5),
         }
         let grid = DataGrid[DownloadItem]{
             Key: "queue",
@@ -366,8 +385,46 @@ partial class Shell {
             AccessibilityName: "Download queue",
             HeaderStyle: HeaderStyle(),
             Style: Style{Width: Length.Percent(100.0), Height: Length.Percent(100.0), BorderWidth: 0.0},
-            EmptyContent: Container{Padding: 24.0, Ui.Body("Nothing queued. Select books in the library and choose Queue for download.", p.Muted, 14.0)},
+            EmptyContent: Column{
+                AlignItems: AlignItems.Center,
+                JustifyContent: JustifyContent.Center,
+                Gap: 10.0,
+                Padding: 24.0,
+                Ui.HexField(p, 280.0, 96.0),
+                Ui.Body("Nothing queued. Select books in the library and choose Queue for download.", p.Muted, 14.0),
+            },
         }
+        let pct = int32(Math.Round(downloads.OverallProgress * 100.0))
+        let wave Blob = if running && !ReducedMotion && !SnapshotMode {
+            WaveformProps{P: p, Progress: downloads.OverallProgress, Active: true, Height: 60.0, Key: "dl-wave"}
+        } else {
+            Ui.Waveform(p, downloads.OverallProgress, running, 12, 60.0)
+        }
+        let telemetry = Ui.Panel(p, "Telemetry", "Pipeline", Column{
+            Padding: 14.0,
+            Gap: 12.0,
+            Ui.Scanlines(p),
+            Ui.PipelineTriad(p, DownloadPipelineStages()),
+            Row{
+                Gap: 18.0,
+                AlignItems: AlignItems.Center,
+                Ui.HeroReadout(p, "Sync ratio", "${pct}%", downloads.OverallStatusText, if running { p.Accent } else { p.Muted }, "進捗率"),
+                Ui.VDivider(p, 48.0),
+                Column{
+                    Flex: 1.0,
+                    MinWidth: 0.0,
+                    Gap: 4.0,
+                    Row{
+                        Gap: 8.0,
+                        AlignItems: AlignItems.Center,
+                        Ui.Caps("Audio phase", p.Muted, 11.5),
+                        Ui.Spacer(),
+                        Ui.Mono(if running { "LIVE · DECRYPT STREAM" } else { "STANDBY" }, if running { p.Accent } else { p.Muted }, 11.0),
+                    },
+                    wave,
+                },
+            },
+        }, nil, false, "telemetry", "02", "監視", true)
         return Column{
             Flex: 1.0,
             MinHeight: 0.0,
@@ -379,8 +436,8 @@ partial class Shell {
                 Flex: 1.0,
                 MinHeight: 0.0,
                 Container{Flex: 1.0, MinHeight: 0.0, grid},
-                overall,
-            }, nil, true, "queue"),
+            }, nil, true, "queue", "01", "転送"),
+            telemetry,
         }
     }
 
@@ -471,22 +528,39 @@ partial class Shell {
                 },
             },
         })
-        let appearance = Ui.Panel(p, "Appearance", nil, Column{
+        let appearance = Ui.Panel(p, "Appearance", "Themes", Column{
             Padding: 16.0,
             Gap: 14.0,
+            Ui.ThemeSwatches(p, ThemeName(choice), (id string) -> {
+                SetTheme(Palettes.ParseTheme(id) ?? ThemeChoice.Deck, false)
+            }),
             RadioGroup{
                 Items: []RadioOption{
-                    RadioOption("system", "Follow the system", "Switches with the macOS, Windows or desktop appearance. The default."),
-                    RadioOption("deck", "Deck (dark)", "Near-black ground, amber accent."),
-                    RadioOption("daylight", "Daylight (light)", "Warm paper ground for bright rooms."),
+                    RadioOption("system", "Follow the system", "Switches between Deck and Daylight with the OS appearance."),
+                    RadioOption("deck", "Deck — NERV Amber", "Near-black ground with phosphor amber accent."),
+                    RadioOption("unit01", "Unit-01 — Violet & Mint", "Obsidian-violet ground with electric violet and acid-mint telemetry."),
+                    RadioOption("unit02", "Unit-02 — Vermilion & Gold", "Warm obsidian ground with vermilion accent and amber readouts."),
+                    RadioOption("mono", "Mono — Zero-Hue Tactical", "High-contrast monochrome console; state conveyed by shape and text."),
+                    RadioOption("daylight", "Daylight — Warm Paper", "Light ground for bright rooms."),
                 },
                 SelectedId: themeId,
                 OnSelect: (id string) -> {
                     if id == "system" {
                         SetTheme(choice, true)
                     } else {
-                        SetTheme(if id == "daylight" { ThemeChoice.Daylight } else { ThemeChoice.Deck }, false)
+                        SetTheme(Palettes.ParseTheme(id) ?? ThemeChoice.Deck, false)
                     }
+                },
+            },
+            Ui.Divider(p),
+            Checkbox{
+                Value: vm.BilingualTagsPreference,
+                Label: "Bilingual telemetry micro-tags",
+                Description: "Show subtle Japanese control-room sub-tags on panel headers and readouts.",
+                OnChange: (v bool) -> {
+                    vm.BilingualTagsPreference = v
+                    Ui.BilingualTags = v
+                    Rebuild()
                 },
             },
             Ui.Divider(p),
@@ -496,7 +570,7 @@ partial class Shell {
                 Column{Flex: 1.0, MinWidth: 0.0, Ui.Readout(p, "Increased contrast (OS)", PrefWord(prefs?.HighContrast))},
             },
             Ui.Body("Increased contrast switches to pure black or white with 2 px borders. Reduced motion stops animations. Both follow the OS.", p.Muted, 13.0),
-        })
+        }, nil, false, nil, "04", "外観")
         let account = Ui.Panel(p, "Account", nil, Column{
             Padding: 16.0,
             Gap: 12.0,

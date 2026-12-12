@@ -4,6 +4,7 @@ import Oahu.BooksDatabase
 import Oahu.Presentation
 import System
 import System.Collections.Generic
+import System.IO
 import System.Linq
 import System.Threading.Tasks
 import Xunit
@@ -138,6 +139,36 @@ class ShellViewModelTests {
         Assert.Null(vm.UserSettings.DownloadSettings!!.Profile)
         Assert.Equal("Signed out", vm.Notices.Last().Title)
         Assert.Contains("RemoveAllProfiles", backend.Calls)
+    }
+
+    @Fact
+    async func Theme_And_Bilingual_Preferences_Normalize_And_Persist() {
+        let dir = Path.Combine(Path.GetTempPath(), "oahu-prefs-" + Guid.NewGuid().ToString("N"))
+        Directory.CreateDirectory(dir)
+        try {
+            let path = Path.Combine(dir, "ui-settings.json")
+            let store = UiSettingsStore(path)
+            let vm = ShellViewModel(FixtureBackend(), UserSettings(), store, RecordingShell())
+            Assert.Equal("system", vm.ThemePreference)
+            Assert.True(vm.BilingualTagsPreference)
+            for id in []string{"deck", "daylight", "unit01", "unit02", "mono"} {
+                vm.ThemePreference = id
+                Assert.Equal(id, vm.ThemePreference)
+            }
+            vm.ThemePreference = "unknown-theme"
+            Assert.Equal("system", vm.ThemePreference)
+            vm.ThemePreference = "unit01"
+            vm.BilingualTagsPreference = false
+            await store.SaveAsync()
+            let reloaded = UiSettingsStore(path).Load()
+            Assert.Equal("unit01", reloaded.Theme)
+            Assert.False(reloaded.BilingualTags)
+        } finally {
+            try {
+                Directory.Delete(dir, true)
+            } catch (Exception) {
+            }
+        }
     }
 
     @Fact

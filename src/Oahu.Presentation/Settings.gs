@@ -65,12 +65,29 @@ class UserSettings : IUserSettings, IInitSettings {
 /// Desktop-only preferences, kept apart from `usersettings.json` so oahu-cli
 /// (which rewrites that file) never drops them.
 class UiPreferences {
-    /// "system" (follow the OS), "deck" (dark) or "daylight" (light).
+    /// "system" (follow the OS), "deck", "daylight", "unit01", "unit02", or "mono".
     private var theme string = "system"
 
     prop Theme string {
         get { return theme }
         set { theme = value ?? "system" }
+    }
+
+    /// Show subtle Japanese telemetry micro-tags alongside panel/section chrome.
+    private var bilingualTags bool = true
+
+    prop BilingualTags bool {
+        get { return bilingualTags }
+        set { bilingualTags = value }
+    }
+
+    shared {
+        func NormalizeTheme(value string?) string {
+            return switch value {
+                case "deck", "daylight", "unit01", "unit02", "mono": value
+                default: "system"
+            }
+        }
     }
 }
 
@@ -107,9 +124,7 @@ class UiSettingsStore {
             loaded = nil
         }
         current = loaded ?? UiPreferences()
-        if current.Theme != "deck" && current.Theme != "daylight" {
-            current.Theme = "system"
-        }
+        current.Theme = UiPreferences.NormalizeTheme(current.Theme)
         return current
     }
 
