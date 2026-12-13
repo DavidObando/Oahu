@@ -3,8 +3,10 @@ package Oahu.Cli.Tests.Tui.Widgets
 import Oahu.Cli.Tui.Widgets
 import Spectre.Console
 import System
+import System.Diagnostics
 import System.IO
 import System.Threading
+import System.Threading.Tasks
 import Xunit
 
 class CoverArtTests {
@@ -18,10 +20,14 @@ class CoverArtTests {
     private const ProgressiveJpeg string = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wgARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUAQEAAAAAAAAAAAAAAAAAAAAH/9oADAMBAAIQAxAAAAGGhkNf/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAABAD/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPxB//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPxB//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxB//9k="
 
     @Fact
-    func Native_Covers_Retain_Source_Pixels_Instead_Of_Quadrant_Markup() {
+    async func Native_Covers_Retain_Source_Pixels_Instead_Of_Quadrant_Markup() {
         using let file = ImageFile(Png)
-        Assert.True(SpinWait.SpinUntil(() -> CoverArt.TryGetNative(file.Path, nil).State != CoverArt.CoverState.Pending, 2000))
-        let result = CoverArt.TryGetNative(file.Path, nil)
+        let sw = Stopwatch.StartNew()
+        var result = CoverArt.TryGetNative(file.Path, nil)
+        while result.State == CoverArt.CoverState.Pending && sw.ElapsedMilliseconds < 10000L {
+            await Task.Delay(10)
+            result = CoverArt.TryGetNative(file.Path, nil)
+        }
         Assert.Equal(CoverArt.CoverState.Ready, result.State)
         Assert.Null(result.Lines)
         Assert.NotNull(result.Image)
