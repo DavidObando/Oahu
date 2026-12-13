@@ -4,28 +4,28 @@
 class Oahu < Formula
   desc "Standalone Audible downloader and decrypter"
   homepage "https://github.com/DavidObando/Oahu"
-  version "1.1.28"
+  version "1.1.44"
   license "GPL-3.0-only"
 
   on_macos do
     on_arm do
       url "https://github.com/DavidObando/Oahu/releases/download/v#{version}/Oahu-#{version}-osx-arm64.tar.gz"
-      sha256 "bc4d456bb99c79eb8da916dc4360d598597475117f96e9abebb29374e8a2d7e1"
+      sha256 "ba9a547bda7ed47b0a48d97649ee747a50192c49c0ee4e63297352ba49269228"
     end
     on_intel do
       url "https://github.com/DavidObando/Oahu/releases/download/v#{version}/Oahu-#{version}-osx-x64.tar.gz"
-      sha256 "9968106543607a3c2d84a5cf1c84366847ea1fdc59da2c56ff16fefc110bbcd0"
+      sha256 "5c224265d51ad65ad9a27acf00734ee11732bd47c1230f9d6852e8b6b7c73967"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/DavidObando/Oahu/releases/download/v#{version}/Oahu-#{version}-linux-arm64.tar.gz"
-      sha256 "dff559075bcfd94174533f227e9e5649dec9fe9ab0dac62616508fcdaee0d49d"
+      sha256 "ef166a7b6580583a8bd56c0cd66467c6124cf964f08143c44f4616cbcdfd9626"
     end
     on_intel do
       url "https://github.com/DavidObando/Oahu/releases/download/v#{version}/Oahu-#{version}-linux-x64.tar.gz"
-      sha256 "c7b3ae6243356e8821ad10ea05ea28cc13a43ae1dd05c8af78d9a9fdfa815607"
+      sha256 "b46d9ca51778d1335404f587ea9df5d3978d3e4282beec6dc895e0013aec6517"
     end
   end
 
