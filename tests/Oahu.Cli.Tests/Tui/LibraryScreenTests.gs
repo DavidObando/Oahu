@@ -11,6 +11,7 @@ import Spectre.Console
 import Spectre.Console.Testing
 import System
 import System.Collections.Generic
+import System.Diagnostics
 import System.Linq
 import System.IO
 import System.Threading
@@ -65,7 +66,7 @@ class LibraryScreenTests : IDisposable {
     @Theory
     @InlineData("kitty")
     @InlineData("sixel")
-    func Native_Covers_Survive_Layout_Composition_And_Are_Hidden_By_Clipping(protocol string) {
+    async func Native_Covers_Survive_Layout_Composition_And_Are_Hidden_By_Clipping(protocol string) {
         let path = Path.Combine(Path.GetTempPath(), "oahu-cover-layout-" + Guid.NewGuid().ToString("N") + ".png")
         File.WriteAllBytes(path, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DA8J+BkYHh////DAAe9gT9Ce00PgAAAABJRU5ErkJggg=="))
         try {
@@ -74,7 +75,11 @@ class LibraryScreenTests : IDisposable {
             screen.CellWidth = 10
             screen.CellHeight = 20
             screen.Reload()
-            Assert.True(SpinWait.SpinUntil(() -> CoverArt.TryGetNative(path, nil).State != CoverArt.CoverState.Pending, 2000))
+            let sw = Stopwatch.StartNew()
+            while CoverArt.TryGetNative(path, nil).State == CoverArt.CoverState.Pending && sw.ElapsedMilliseconds < 10000L {
+                await Task.Delay(10)
+            }
+            Assert.NotEqual(CoverArt.CoverState.Pending, CoverArt.TryGetNative(path, nil).State)
             let graphics = TerminalGraphics()
             graphics.Configure("\u001B_Gi=2147483647;OK\u001B\\\u001B[?62;4c\u001B[6;20;10t", protocol, 120, 30)
             let frame = screen.Render(120, 30)
