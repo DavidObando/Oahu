@@ -1,5 +1,6 @@
 package Oahu.Presentation
 
+import Oahu.Audible.Json
 import Oahu.Aux
 import Oahu.Aux.Extensions
 import Oahu.BooksDatabase
@@ -36,9 +37,9 @@ interface IOahuBackend {
     func DownloadCoverImagesAsync() Task;
 
     /// Reset books whose output files are gone; returns how many were reset.
-    func VerifyCompletedDownloads(download DownloadSettings, export ExportSettings) int32;
+    func VerifyCompletedDownloadsAsync(download DownloadSettings, export ExportSettings) Task[int32];
 
-    func GetBooks() IReadOnlyList[Book];
+    func GetBooksAsync() Task[IReadOnlyList[Book]];
 
     func RemoveAllProfilesAsync() Task[bool];
 
@@ -62,10 +63,13 @@ interface IOahuBackend {
 }
 
 /// (cref:IOahuBackend) over a real (cref:AudibleClient).
+/// Library work runs on worker threads: the database and file checks block
+/// even where they look async (SQLite has no async I/O), so started on the
+/// UI thread they would freeze the window.
 class CoreBackend : IOahuBackend {
     private let client AudibleClient
     private let settings UserSettings
-    private var api IAudibleApi? = nil
+    internal var api IAudibleApi? = nil
 
     init(client AudibleClient, settings UserSettings) {
         this.client = client
@@ -77,7 +81,7 @@ class CoreBackend : IOahuBackend {
         return !profiles.IsNullOrEmpty()
     }
 
-    func InitializeDatabaseAsync() Task[bool] -> BookDbContextLazyLoad.StartupAsync()
+    func InitializeDatabaseAsync() Task[bool] -> Task.Run[bool](() -> BookDbContextLazyLoad.StartupAsync())
 
     async func LoadProfileAsync(saved IProfileAliasKey?) Task[LoadedProfile?] {
         api = nil
@@ -108,7 +112,7 @@ class CoreBackend : IOahuBackend {
         guard let a = api else {
             return nil
         }
-        let result = await a.GetLibraryAsync(false)
+        let result = await Task.Run[LibraryResponse?](() -> a.GetLibraryAsync(false))
         if result == nil {
             return nil
         }
@@ -117,22 +121,22 @@ class CoreBackend : IOahuBackend {
 
     async func DownloadCoverImagesAsync() {
         if let a = api {
-            await a.DownloadCoverImagesAsync()
+            await Task.Run(() -> a.DownloadCoverImagesAsync())
         }
     }
 
-    func VerifyCompletedDownloads(download DownloadSettings, export ExportSettings) int32 {
+    async func VerifyCompletedDownloadsAsync(download DownloadSettings, export ExportSettings) Task[int32] {
         guard let a = api else {
             return 0
         }
-        return a.VerifyCompletedDownloads(download, export)
+        return await Task.Run[int32](() -> a.VerifyCompletedDownloads(download, export))
     }
 
-    func GetBooks() IReadOnlyList[Book] {
+    async func GetBooksAsync() Task[IReadOnlyList[Book]] {
         guard let a = api else {
             return List[Book]()
         }
-        return (a.GetBooks() ?? Enumerable.Empty[Book]()).ToList()
+        return await Task.Run[IReadOnlyList[Book]](() -> (a.GetBooks() ?? Enumerable.Empty[Book]()).ToList())
     }
 
     func RemoveAllProfilesAsync() Task[bool] {

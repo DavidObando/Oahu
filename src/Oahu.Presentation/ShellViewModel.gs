@@ -289,11 +289,11 @@ class ShellViewModel : ObservableObject {
             await backend.DownloadCoverImagesAsync()
         }
         SetBusy(true, "Verifying downloaded files...")
-        let resetCount = backend.VerifyCompletedDownloads(userSettings.DownloadSettings!!, userSettings.ExportSettings!!)
+        let resetCount = await backend.VerifyCompletedDownloadsAsync(userSettings.DownloadSettings!!, userSettings.ExportSettings!!)
         if resetCount > 0 {
             Log(3, this, () -> "$resetCount book(s) reset to Remote (output files missing)")
         }
-        let books = backend.GetBooks()
+        let books = await backend.GetBooksAsync()
         Log(3, this, () -> "Local books: ${books.Count}")
         library.LoadBooks(books)
         SetBusy(false, "Ready", StatusTone.Nominal)
@@ -378,7 +378,7 @@ class ShellViewModel : ObservableObject {
             }
             SetBusy(true, "Downloading cover images...")
             await backend.DownloadCoverImagesAsync()
-            library.LoadBooks(backend.GetBooks())
+            library.LoadBooks(await backend.GetBooksAsync())
             SetBusy(false, "Ready", StatusTone.Nominal)
         } catch (ex Exception) {
             Log(1, this, () -> "Library refresh error: ${ex.Message}")
