@@ -209,6 +209,47 @@ class CoreRegressionTests : IDisposable {
         Assert.Equal(EConversionState.Remote, verify.Conversions.Single().State)
     }
 
+    /// One book's decryption and another's download save at the same time, and
+    /// their books share objects (here the author).
+    @Fact
+    async func Overlapping_Saves_Of_Books_That_Share_An_Author_All_Land() {
+        const Count = 8
+        const Rounds = 15
+        {
+            using let db = BookDbContextLazyLoad(directory)
+            db.Database.EnsureCreated()
+            let author = Author{Name: "Shared Author", Asin: "SHARED0001"}
+            for i in 0 ... Count {
+                let book = Book{Asin: "book" + i.ToString(), Title: "Book " + i.ToString()}
+                book.Authors!!.Add(author)
+                book.Conversion = Conversion{AccountId: 1, Region: ERegion.Us, DownloadFileName: "f"}
+                db.Books.Add(book)
+            }
+            db.SaveChanges()
+        }
+        let profileId = Activator.CreateInstance(
+            typeof(AudibleClient).Assembly.GetType("Oahu.Core.ProfileId", true)!!,
+            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, nil, []object?{1, ERegion.Us}, nil)!!
+        let books = cast[System.Collections.Generic.IEnumerable[Book]](Invoke(library, "GetBooks", []object{profileId})).ToList()
+        Assert.Equal(Count, books.Count)
+        let saves = System.Collections.Generic.List[Task]()
+        for book in books {
+            let conversion = book.Conversion!!
+            saves.Add(Task.Run(() -> {
+                for r in 0 ... Rounds {
+                    Invoke(library, "SaveFileNameSuffix", []object{conversion, "x"})
+                    Invoke(library, "SavePersistentState", []object{conversion, EConversionState.LocalUnlocked})
+                }
+            }))
+        }
+        await Task.WhenAll(saves)
+        using let check = BookDbContext(directory)
+        for saved in check.Conversions.ToList() {
+            Assert.Equal("f".PadRight(Rounds + 1, 'x'), saved.DownloadFileName)
+            Assert.Equal(EConversionState.LocalUnlocked, saved.State)
+        }
+    }
+
     @Fact
     async func Explicit_Refresh_Works_When_Automatic_Refresh_Is_Disabled() {
         let assembly = typeof(AudibleClient).Assembly

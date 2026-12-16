@@ -129,12 +129,12 @@ class FixtureBackend : IOahuBackend {
         return Task.CompletedTask
     }
 
-    func VerifyCompletedDownloads(download DownloadSettings, export ExportSettings) int32 {
+    func VerifyCompletedDownloadsAsync(download DownloadSettings, export ExportSettings) Task[int32] {
         Calls.Add("VerifyDownloads")
-        return 0
+        return Task.FromResult(0)
     }
 
-    func GetBooks() IReadOnlyList[Book] -> books
+    func GetBooksAsync() Task[IReadOnlyList[Book]] -> Task.FromResult[IReadOnlyList[Book]](books)
 
     func RemoveAllProfilesAsync() Task[bool] {
         Calls.Add("RemoveAllProfiles")

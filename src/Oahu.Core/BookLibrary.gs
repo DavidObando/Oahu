@@ -6,7 +6,6 @@ import System.IO
 import System.Linq
 import System.Text
 import System.Text.RegularExpressions
-import System.Threading
 import System.Threading.Tasks
 import Microsoft.EntityFrameworkCore
 import Oahu.Aux
@@ -22,11 +21,14 @@ internal class BookLibrary : IBookLibrary {
     let DbDir string? = nil
     let ImgDir string = Path.Combine(ApplEnv.LocalApplDirectory, "img")
     let BookCache Dictionary[ProfileId, IEnumerable[Book]] = Dictionary[ProfileId, IEnumerable[Book]]()
-    private var syncContext SynchronizationContext?
+    /// Held while a context has caller-owned books attached. Books share
+    /// objects (authors, series, genres), so attaching one pulls in others:
+    /// a save for one book on one thread could otherwise write back a stale
+    /// value of a book being saved on another.
+    private let attachedGate Object = Object()
 
     init(dbDir string? = nil) {
         this.DbDir = dbDir
-        syncContext = SynchronizationContext.Current
     }
 
     async func SinceLatestPurchaseDateAsync(profileId ProfileId, resync bool) DateTime {
@@ -226,24 +228,18 @@ internal class BookLibrary : IBookLibrary {
     func SetAccountAlias(ctxt AccountAliasContext) -> SetAccountAlias(ctxt.LocalId, ctxt.Alias)
 
     func SaveFileNameSuffix(conversion Conversion, suffix string) {
-        let SaveFileNameSuffix = func (conversion Conversion, suffix string) {
-            using let logGuard = LogGuard(4, this)
+        using let logGuard = LogGuard(4, this)
+        lock attachedGate {
             using let dbContext = BookDbContext(DbDir)
             dbContext.Conversions.Attach(conversion)
             conversion.DownloadFileName += suffix
             dbContext.SaveChanges()
         }
-        // run in main thread, to channel DbContext.SaveChanges() invocations
-        if syncContext != nil {
-            syncContext.Send(SaveFileNameSuffix, conversion, suffix)
-        } else {
-            SaveFileNameSuffix(conversion, suffix)
-        }
     }
 
     func SavePersistentState(conversion Conversion, state EConversionState) {
-        let SavePersistentState = func (conversion Conversion, state EConversionState) {
-            using let logGuard = LogGuard(4, this)
+        using let logGuard = LogGuard(4, this)
+        lock attachedGate {
             using let dbContext = BookDbContext(DbDir)
             let conv Conversion? = dbContext.Conversions.FirstOrDefault((c Conversion) -> conversion.Id == c.Id)
             if conv == nil {
@@ -251,12 +247,6 @@ internal class BookLibrary : IBookLibrary {
             }
             UpdateState(conv, state, conversion)
             dbContext.SaveChanges()
-        }
-        // run in main thread, to channel DbContext.SaveChanges() invocations
-        if syncContext != nil {
-            syncContext.Send(SavePersistentState, conversion, state)
-        } else {
-            SavePersistentState(conversion, state)
         }
     }
 
@@ -278,7 +268,7 @@ internal class BookLibrary : IBookLibrary {
 
     func UpdateComponentProduct(componentPairs IEnumerable[ProductComponentPair]) {
         using let logGuard = LogGuard(3, this)
-        lock this {
+        lock attachedGate {
             using let dbContext = BookDbContext(DbDir)
             for (item, comp) in componentPairs {
                 dbContext.Components.Attach(comp)
@@ -295,33 +285,35 @@ internal class BookLibrary : IBookLibrary {
         }
         using let logGuard = LogGuard(3, this, () -> item.ToString())
         try {
-            using let dbContext = BookDbContext(DbDir)
-            if item is Book book {
-                dbContext.Books.Attach(book)
-                dbContext.Entry(book).Reference((b Book) -> b.ChapterInfo).Load()
-                if book.ChapterInfo == nil {
+            lock attachedGate {
+                using let dbContext = BookDbContext(DbDir)
+                if item is Book book {
+                    dbContext.Books.Attach(book)
+                    dbContext.Entry(book).Reference((b Book) -> b.ChapterInfo).Load()
+                    if book.ChapterInfo == nil {
+                        return
+                    }
+                    dbContext
+                        .Entry(book.ChapterInfo!!)
+                        .Collection((ci Oahu.BooksDatabase.ChapterInfo) -> ci.Chapters)
+                        .Load()
+                } else if item is Component comp {
+                    dbContext.Components.Attach(comp)
+                    dbContext.Entry(comp).Reference((c Component) -> c.ChapterInfo).Load()
+                    if comp.ChapterInfo == nil {
+                        return
+                    }
+                    dbContext
+                        .Entry(comp.ChapterInfo!!)
+                        .Collection((ci Oahu.BooksDatabase.ChapterInfo) -> ci.Chapters)
+                        .Load()
+                }
+                if item.ChapterInfo?.Chapters == nil {
                     return
                 }
-                dbContext
-                    .Entry(book.ChapterInfo!!)
-                    .Collection((ci Oahu.BooksDatabase.ChapterInfo) -> ci.Chapters)
-                    .Load()
-            } else if item is Component comp {
-                dbContext.Components.Attach(comp)
-                dbContext.Entry(comp).Reference((c Component) -> c.ChapterInfo).Load()
-                if comp.ChapterInfo == nil {
-                    return
-                }
-                dbContext
-                    .Entry(comp.ChapterInfo!!)
-                    .Collection((ci Oahu.BooksDatabase.ChapterInfo) -> ci.Chapters)
-                    .Load()
+                GetChapters(dbContext, item.ChapterInfo!!.Chapters!!)
+                SortChapters(item.ChapterInfo!!.Chapters!!)
             }
-            if item.ChapterInfo?.Chapters == nil {
-                return
-            }
-            GetChapters(dbContext, item.ChapterInfo!!.Chapters!!)
-            SortChapters(item.ChapterInfo!!.Chapters!!)
         } catch (exc Exception) {
             Log(1, this, () -> ("$item, throwing${Environment.NewLine}" + "${exc.Summary()})"))
             rethrow
@@ -344,32 +336,34 @@ internal class BookLibrary : IBookLibrary {
     ) AudioQuality? {
         using let logGuard = LogGuard(3, this, () -> conversion.ToString())
         try {
-            using let dbContext = BookDbContext(DbDir)
-            dbContext.Conversions.Attach(conversion)
-            conversion.DownloadUrl = license!!.ContentMetadata!!.ContentUrl.OfflineUrl
-            let product = conversion.BookCommon!!
-            if product is Component comp {
-                dbContext.Components.Attach(comp)
-            } else if product is Book book {
-                dbContext.Books.Attach(book)
+            lock attachedGate {
+                using let dbContext = BookDbContext(DbDir)
+                dbContext.Conversions.Attach(conversion)
+                conversion.DownloadUrl = license!!.ContentMetadata!!.ContentUrl.OfflineUrl
+                let product = conversion.BookCommon!!
+                if product is Component comp {
+                    dbContext.Components.Attach(comp)
+                } else if product is Book book {
+                    dbContext.Books.Attach(book)
+                }
+                let voucher Voucher? = license!!.Voucher
+                // Key and IV
+                product.LicenseKey = (voucher?.Key)!!
+                product.LicenseIv = (voucher?.Iv)!!
+                let aq AudioQuality? = SetDownloadFilenameAndCodec(license, conversion, downloadQuality)
+                // file size
+                product.FileSizeBytes = license!!.ContentMetadata?.ContentReference?.ContentSizeInBytes
+                // duration
+                let runtime = license!!.ContentMetadata?.ChapterInfo?.RuntimeLengthSec
+                if (runtime != nil) {
+                    product.RunTimeLengthSeconds = runtime
+                }
+                // chapters
+                AddChapters(dbContext, license, conversion)
+                UpdateState(conversion, EConversionState.LicenseGranted)
+                dbContext.SaveChanges()
+                return aq
             }
-            let voucher Voucher? = license!!.Voucher
-            // Key and IV
-            product.LicenseKey = (voucher?.Key)!!
-            product.LicenseIv = (voucher?.Iv)!!
-            let aq AudioQuality? = SetDownloadFilenameAndCodec(license, conversion, downloadQuality)
-            // file size
-            product.FileSizeBytes = license!!.ContentMetadata?.ContentReference?.ContentSizeInBytes
-            // duration
-            let runtime = license!!.ContentMetadata?.ChapterInfo?.RuntimeLengthSec
-            if (runtime != nil) {
-                product.RunTimeLengthSeconds = runtime
-            }
-            // chapters
-            AddChapters(dbContext, license, conversion)
-            UpdateState(conversion, EConversionState.LicenseGranted)
-            dbContext.SaveChanges()
-            return aq
         } catch (exc Exception) {
             Log(1, this, () -> ("$conversion, throwing${Environment.NewLine}" + "${exc.Summary()})"))
             rethrow
