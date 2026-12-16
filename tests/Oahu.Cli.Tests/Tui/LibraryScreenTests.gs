@@ -202,8 +202,7 @@ class LibraryScreenTests : IDisposable {
             queue
         )
         let nav = NullNavigator()
-        let _ = screen.OnActivatedAsync(nav)
-        screen.Reload()
+        await ActivateAsync(screen, nav)
         // Select A1 and A3.
         screen.HandleKey(Key(' ', ConsoleKey.Spacebar))
         screen.HandleKey(Key('j', ConsoleKey.J))
@@ -225,8 +224,7 @@ class LibraryScreenTests : IDisposable {
         let queue = InMemoryQueueService()
         let screen = CreateScreen([]LibraryItem{MakeItem("A1", "Alpha"), MakeItem("A2", "Beta")}, queue)
         let nav = NullNavigator()
-        let _ = screen.OnActivatedAsync(nav)
-        screen.Reload()
+        await ActivateAsync(screen, nav)
         // Move to second item and press e with no selection.
         screen.HandleKey(Key('j', ConsoleKey.J))
         Assert.True(screen.HandleKey(Key('e', ConsoleKey.E)))
@@ -243,8 +241,7 @@ class LibraryScreenTests : IDisposable {
         await queue.AddAsync(QueueEntry{Asin: "A1", Title: "Alpha"})
         let screen = CreateScreen([]LibraryItem{MakeItem("A1", "Alpha"), MakeItem("A2", "Beta")}, queue)
         let nav = NullNavigator()
-        let _ = screen.OnActivatedAsync(nav)
-        screen.Reload()
+        await ActivateAsync(screen, nav)
         screen.HandleKey(Key('a', ConsoleKey.A)) // select all
         Assert.True(screen.HandleKey(Key('e', ConsoleKey.E)))
         await WaitForEnqueue(screen)
@@ -357,6 +354,14 @@ class LibraryScreenTests : IDisposable {
             Asin: asin,
             Title: title,
             Authors: authors
+        }
+
+        /// Activate the screen and wait for its background load, which
+        /// otherwise could finish during a key press and undo a cursor move.
+        private async func ActivateAsync(screen LibraryScreen, nav IAppShellNavigator) {
+            let load Task? = screen.OnActivatedAsync(nav)
+            Assert.NotNull(load)
+            await load
         }
 
         private async func WaitForEnqueue(screen LibraryScreen) {
