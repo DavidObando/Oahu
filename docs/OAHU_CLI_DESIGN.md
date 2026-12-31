@@ -84,7 +84,7 @@ All four target `net10.0` to match the rest of the solution.
 | Async streaming | `IAsyncEnumerable<T>` + `Spectre.Console.Live` |
 | Logging | `Microsoft.Extensions.Logging` → file + an in-memory ring buffer for the `Logs` screen |
 | Credentials | OS keychain via a `ICredentialStore` abstraction (Windows DPAPI, macOS Keychain, libsecret on Linux) |
-| Persistence | The existing `BooksDbContext` (SQLite, EF Core) for library + per-book state. A new lightweight `Oahu.Cli.App` state file (`queue.json`, `history.json`) for CLI-only state. |
+| Persistence | The shared SQLite library database for library and per-book state. Lightweight `Oahu.Cli.App` state files (`queue.json`, `history.json`) for CLI-only state. |
 | Snapshot tests | `Verify.Xunit` |
 
 ---
@@ -404,9 +404,9 @@ Reuse what's already there; add only the minimum.
 | Concern | Storage | Owner |
 |--------|---------|-------|
 | Audible profile / device registration | Existing profile store via `Oahu.Core` | shared with Avalonia GUI |
-| Library cache + per-book conversion state | `BooksDbContext` (SQLite via EF) | shared |
+| Library cache + per-book conversion state | `audiobooks.db` (SQLite) | shared |
 | User config (region default, quality, output dir, concurrency, export formats, theme, keymap overrides) | `~/.config/oahu/config.json` (Linux/macOS), `%APPDATA%\oahu\config.json` (Windows) | new, CLI-only |
-| Job queue (pending) | **Alongside the GUI's user-data dir** (same directory the Avalonia app writes profiles / `BooksDbContext` into), as `queue.json` | new, **shared with GUI** |
+| Job queue (pending) | **Alongside the GUI's user-data dir** (where the desktop app stores profiles and the library database), as `queue.json` | new, **shared with GUI** |
 | Job history (completed/failed) | Same dir, `history.jsonl` (append-only) | new, **shared with GUI** |
 | Logs | XDG-style: `~/.local/state/oahu/logs/oahu-cli-YYYYMMDD.log` (Linux/macOS), `%LOCALAPPDATA%\oahu\logs\…` (Windows), daily rotated | new, CLI-only (per-binary) |
 | OAuth/device tokens & decryption keys | OS keychain via `ICredentialStore` | new, replaces any plaintext usage if currently present |
@@ -624,7 +624,7 @@ The plan is split into **eight phases**, each independently mergeable. Phases 1�
 | Risk | Mitigation |
 |------|------------|
 | `Oahu.Core` callbacks (CAPTCHA/MFA/CVF/external login) don't all map cleanly to a TUI dialog model | Spike in Phase 3 — write a `CallbackBroker` test harness against the real `Authorize`/`Login` paths before committing to Phase 6 dates |
-| `BooksDbContext` is shared with the Avalonia app — concurrent access | EF Core + SQLite supports WAL mode; verify the GUI uses WAL or add a file-lock check before write paths in CLI |
+| SQLite library database is shared between desktop and CLI | Use SQLite transactions for writes and schema changes |
 | Spectre.Console's input handling not as rich as Ink for some keybinds (e.g. Kitty protocol, bracketed paste) | Accept v1 limitations; document; revisit if users complain |
 | Native AOT may break reflection-heavy paths in `Oahu.Decrypt` | Stretch goal only; don't gate v1 on it |
 | Cross-platform terminal-title (OSC 9;4) varies (Windows Terminal/iTerm2 yes, others no) | Detect via `TERM_PROGRAM` and degrade silently |
@@ -633,7 +633,7 @@ The plan is split into **eight phases**, each independently mergeable. Phases 1�
 Resolved during design review:
 
 1. **No `--gui` flag.** `oahu-cli` and the Avalonia GUI stay as separate, independently-launched binaries. Shipping them together is a packaging concern, not a CLI concern.
-2. **Share queue/history with the GUI's user-data directory.** `queue.json` and `history.jsonl` live alongside the existing profile / `BooksDbContext` files (the same dir the Avalonia app writes to today), not under XDG `~/.local/state/oahu/`. This means the GUI can later surface the CLI's queue and history without any migration step. Logs and the CLI-only `config.json` stay under XDG-style dirs because they're per-binary.
+2. **Share queue/history with the GUI's user-data directory.** `queue.json` and `history.jsonl` live alongside the existing profiles and SQLite library database, not under XDG `~/.local/state/oahu/`. This means the GUI can later surface the CLI's queue and history without any migration step. Logs and the CLI-only `config.json` stay under XDG-style dirs because they're per-binary.
 3. **`oahu-cli serve` (MCP/HTTP façade): post-1.0, included in the roadmap.** See §15.1 below for the design sketch.
 
 ### 15.1 `oahu-cli serve` — MCP / HTTP façade

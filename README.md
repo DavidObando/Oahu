@@ -172,7 +172,7 @@ The solution is organized into 11 projects:
 |---|---|---|
 | `Oahu.Foundation` | — | Utilities, logging, settings, diagnostics, shared types, IO |
 | `Oahu.Decrypt` | — | AAX/AAXC decryption (MP4/MPEG-4 parsing, frame filters, crypto) |
-| `Oahu.Data` | Foundation | EF Core + SQLite database (entities, migrations) |
+| `Oahu.Data` | Foundation | SQLite book database (Microsoft.Data.Sqlite; schema scripts under `Migrations/`) |
 | `Oahu.Core` | Decrypt, Foundation, Data | Core business logic (Audible API, auth, library, download/decrypt) |
 | `Oahu.SystemManagement` | Foundation | Platform-specific hardware ID providers (Windows, macOS, Linux) |
 | `Oahu.Presentation` | Foundation, Data, Core | Desktop view models and the backend port, free of UI framework code — fully testable |

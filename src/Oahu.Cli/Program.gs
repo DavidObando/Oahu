@@ -23,7 +23,7 @@ class Program {
         async func Main(args[]string) int32 {
             CliEnvironment.Initialise()
             // Route ApplEnv (and everything that derives paths from it: AudibleClient
-            // profile config, BookDbContext, BookLibrary image cache, ...) to the
+            // profile config, library database and image cache, ...) to the
             // GUI-shared "Oahu" data root. Must happen BEFORE any code path touches
             // ApplEnv.LocalApplDirectory; cheap (no I/O) so we always run it.
             try {

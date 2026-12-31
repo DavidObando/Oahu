@@ -64,12 +64,12 @@ class CoreEnvironment {
         /// when the database is reachable afterwards.
         func InitializeDatabaseAsync() Task[bool] {
             EnsureInitialized()
-            return BookDbContextLazyLoad.StartupAsync()
+            return LibraryDatabase.StartupAsync()
         }
 
         /// Returns the long-lived (cref:AudibleClient) singleton. Lazily
         /// constructs it from the GUI-shared `usersettings.json` on first
-        /// access and runs (cref:BookDbContextLazyLoad.StartupAsync) once
+        /// access and runs (cref:LibraryDatabase.StartupAsync) once
         /// to apply any pending EF Core migrations. Never disposed
         /// (process-lifetime).
         prop Client AudibleClient {
@@ -83,9 +83,9 @@ class CoreEnvironment {
                     // AudibleClient. .GetAwaiter().GetResult() is safe here: this
                     // path is called from the CLI main thread (no sync context) or
                     // from tests on the thread pool, never from a UI dispatcher.
-                    BookDbContextLazyLoad.StartupAsync().GetAwaiter().GetResult()
+                    LibraryDatabase.StartupAsync().GetAwaiter().GetResult()
                     settings = SettingsManager.GetUserSettings[OahuUserSettings]()
-                    // dbDir = null => AudibleClient/BookLibrary/BookDbContext use
+                    // dbDir = null => AudibleClient/BookLibrary use
                     // ApplEnv.LocalApplDirectory derivatives (now routed to the
                     // shared "Oahu" root via the OverrideApplName above).
                     client = AudibleClient(settings!!.ConfigSettings, settings!!.DownloadSettings, hardwareIdProvider!!)

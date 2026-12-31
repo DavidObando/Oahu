@@ -78,7 +78,7 @@ class Program {
             let directory = Path.Combine(Path.GetTempPath(), "oahu-app-smoke-" + Guid.NewGuid().ToString("N"))
             var ok = false
             try {
-                ok = BookDbContext.StartupAsync(directory, "smoke.db").GetAwaiter().GetResult()
+                ok = LibraryDatabase.StartupAsync(directory, "smoke.db").GetAwaiter().GetResult()
             } catch (e Exception) {
                 Console.Error.WriteLine("Smoke test failed: " + e.Message)
             }

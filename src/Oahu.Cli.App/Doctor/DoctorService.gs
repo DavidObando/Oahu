@@ -139,7 +139,7 @@ class DoctorService : IDoctorService {
         }
 
         func CheckLibraryCacheReachable() DoctorCheck {
-            // The library cache lives under <SharedUserDataDir>/data/audiobooks.db (see Oahu.Data.BookDbContext).
+            // The library cache lives under <SharedUserDataDir>/data/audiobooks.db.
             // We don't open EF here (that would require a profile); we just check the file's directory is reachable.
             let dataDir = Path.Combine(CliPaths.SharedUserDataDir, "data")
             try {
