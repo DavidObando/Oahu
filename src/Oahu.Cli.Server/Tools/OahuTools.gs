@@ -421,98 +421,264 @@ class OahuTools {
     }
 }
 
-internal data class AnonymousType2_E5A9FB6D59E3C77C(active object?, sessions[]object) { }
+internal class AnonymousType2_E5A9FB6D59E3C77C {
+    prop active object?
+    prop sessions []object
 
-internal data class AnonymousType2_956813145F43AA74(items[]object, total int32) { }
+    init(active object?, sessions []object) {
+        this.active = active
+        this.sessions = sessions
+    }
+}
 
-internal data class AnonymousType1_17CFA0C5C5D43F37(newItems int32) { }
+internal class AnonymousType2_956813145F43AA74 {
+    prop items []object
+    prop total int32
 
-internal data class AnonymousType2_550C07EABA52BBC1(added[]string, skipped[]string) { }
+    init(items []object, total int32) {
+        this.items = items
+        this.total = total
+    }
+}
 
-internal data class AnonymousType2_8A7DDA38274957D0(removed[]string, missing[]string) { }
+internal class AnonymousType1_17CFA0C5C5D43F37 {
+    prop newItems int32
 
-internal data class AnonymousType1_D432BCBCA3059D90(removed int32) { }
+    init(newItems int32) {
+        this.newItems = newItems
+    }
+}
 
-internal data class AnonymousType3_3071DF11A08A131F(jobId string, asin string, title string) { }
+internal class AnonymousType2_550C07EABA52BBC1 {
+    prop added []string
+    prop skipped []string
 
-internal data class AnonymousType1_5AB257F99205C311(accepted[]object) { }
+    init(added []string, skipped []string) {
+        this.added = added
+        this.skipped = skipped
+    }
+}
 
-internal data class AnonymousType1_C37359C934E9B7ED(job object?) { }
+internal class AnonymousType2_8A7DDA38274957D0 {
+    prop removed []string
+    prop missing []string
 
-internal data class AnonymousType2_26140CE6B2D70CEF(jobs[]object, total int32) { }
+    init(removed []string, missing []string) {
+        this.removed = removed
+        this.missing = missing
+    }
+}
 
-internal data class AnonymousType1_1C77DBAF0B13F989(canceled bool) { }
+internal class AnonymousType1_D432BCBCA3059D90 {
+    prop removed int32
 
-internal data class AnonymousType5_60D22B8337229951(
-    id string,
-    title string,
-    severity string,
-    message string,
-    hint string?
-) { }
+    init(removed int32) {
+        this.removed = removed
+    }
+}
 
-internal data class AnonymousType3_106C959C89CE327E(
-    hasErrors bool,
-    hasWarnings bool,
-    checks[]AnonymousType5_60D22B8337229951
-) { }
+internal class AnonymousType3_3071DF11A08A131F {
+    prop jobId string
+    prop asin string
+    prop title string
 
-internal data class AnonymousType2_79C45CAF27E90B9C(config IDictionary[string, object?], path string) { }
+    init(jobId string, asin string, title string) {
+        this.jobId = jobId
+        this.asin = asin
+        this.title = title
+    }
+}
 
-internal data class AnonymousType2_AA484FA13E46DAA8(key string, value object?) { }
+internal class AnonymousType1_5AB257F99205C311 {
+    prop accepted []object
 
-internal data class AnonymousType7_89FF380C8D19EED5(
-    profileAlias string,
-    region string,
-    accountId string,
-    accountName string?,
-    deviceName string?,
-    expiresAt DateTimeOffset?,
-    isExpired bool
-) { }
+    init(accepted []object) {
+        this.accepted = accepted
+    }
+}
 
-internal data class AnonymousType10_B9BA54098F65E899(
-    asin string,
-    title string,
-    subtitle string?,
-    authors[]string,
-    narrators[]string,
-    series string?,
-    seriesPosition float64?,
-    runtimeMinutes float64?,
-    purchaseDate DateTimeOffset?,
-    isAvailable bool
-) { }
+internal class AnonymousType1_C37359C934E9B7ED {
+    prop job object?
 
-internal data class AnonymousType5_EA23B2AE57F30DA3(
-    asin string,
-    title string,
-    quality string,
-    addedAt DateTimeOffset,
-    profileAlias string?
-) { }
+    init(job object?) {
+        this.job = job
+    }
+}
 
-internal data class AnonymousType10_53F172C3483AC3F7(
-    jobId string,
-    asin string,
-    title string,
-    phase string,
-    progress float64?,
-    message string?,
-    startedAt DateTimeOffset,
-    updatedAt DateTimeOffset,
-    quality string?,
-    profileAlias string?
-) { }
+internal class AnonymousType2_26140CE6B2D70CEF {
+    prop jobs []object
+    prop total int32
 
-internal data class AnonymousType9_87954055FB027B33(
-    id string,
-    asin string,
-    title string,
-    terminalPhase string,
-    startedAt DateTimeOffset,
-    completedAt DateTimeOffset,
-    errorMessage string?,
-    profileAlias string?,
-    quality string?
-) { }
+    init(jobs []object, total int32) {
+        this.jobs = jobs
+        this.total = total
+    }
+}
+
+internal class AnonymousType1_1C77DBAF0B13F989 {
+    prop canceled bool
+
+    init(canceled bool) {
+        this.canceled = canceled
+    }
+}
+
+internal class AnonymousType5_60D22B8337229951 {
+    prop id string
+    prop title string
+    prop severity string
+    prop message string
+    prop hint string?
+
+    init(id string, title string, severity string, message string, hint string?) {
+        this.id = id
+        this.title = title
+        this.severity = severity
+        this.message = message
+        this.hint = hint
+    }
+}
+
+internal class AnonymousType3_106C959C89CE327E {
+    prop hasErrors bool
+    prop hasWarnings bool
+    prop checks []AnonymousType5_60D22B8337229951
+
+    init(hasErrors bool, hasWarnings bool, checks []AnonymousType5_60D22B8337229951) {
+        this.hasErrors = hasErrors
+        this.hasWarnings = hasWarnings
+        this.checks = checks
+    }
+}
+
+internal class AnonymousType2_79C45CAF27E90B9C {
+    prop config object
+    prop path string
+
+    init(config object, path string) {
+        this.config = config
+        this.path = path
+    }
+}
+
+internal class AnonymousType2_AA484FA13E46DAA8 {
+    prop key string
+    prop value object?
+
+    init(key string, value object?) {
+        this.key = key
+        this.value = value
+    }
+}
+
+internal class AnonymousType7_89FF380C8D19EED5 {
+    prop profileAlias string
+    prop region string
+    prop accountId string
+    prop accountName string?
+    prop deviceName string?
+    prop expiresAt DateTimeOffset?
+    prop isExpired bool
+
+    init(profileAlias string, region string, accountId string, accountName string?, deviceName string?, expiresAt DateTimeOffset?, isExpired bool) {
+        this.profileAlias = profileAlias
+        this.region = region
+        this.accountId = accountId
+        this.accountName = accountName
+        this.deviceName = deviceName
+        this.expiresAt = expiresAt
+        this.isExpired = isExpired
+    }
+}
+
+internal class AnonymousType10_B9BA54098F65E899 {
+    prop asin string
+    prop title string
+    prop subtitle string?
+    prop authors []string
+    prop narrators []string
+    prop series string?
+    prop seriesPosition float64?
+    prop runtimeMinutes float64?
+    prop purchaseDate DateTimeOffset?
+    prop isAvailable bool
+
+    init(asin string, title string, subtitle string?, authors []string, narrators []string, series string?, seriesPosition float64?, runtimeMinutes float64?, purchaseDate DateTimeOffset?, isAvailable bool) {
+        this.asin = asin
+        this.title = title
+        this.subtitle = subtitle
+        this.authors = authors
+        this.narrators = narrators
+        this.series = series
+        this.seriesPosition = seriesPosition
+        this.runtimeMinutes = runtimeMinutes
+        this.purchaseDate = purchaseDate
+        this.isAvailable = isAvailable
+    }
+}
+
+internal class AnonymousType5_EA23B2AE57F30DA3 {
+    prop asin string
+    prop title string
+    prop quality string
+    prop addedAt DateTimeOffset
+    prop profileAlias string?
+
+    init(asin string, title string, quality string, addedAt DateTimeOffset, profileAlias string?) {
+        this.asin = asin
+        this.title = title
+        this.quality = quality
+        this.addedAt = addedAt
+        this.profileAlias = profileAlias
+    }
+}
+
+internal class AnonymousType10_53F172C3483AC3F7 {
+    prop jobId string
+    prop asin string
+    prop title string
+    prop phase string
+    prop progress float64?
+    prop message string?
+    prop startedAt DateTimeOffset
+    prop updatedAt DateTimeOffset
+    prop quality string?
+    prop profileAlias string?
+
+    init(jobId string, asin string, title string, phase string, progress float64?, message string?, startedAt DateTimeOffset, updatedAt DateTimeOffset, quality string?, profileAlias string?) {
+        this.jobId = jobId
+        this.asin = asin
+        this.title = title
+        this.phase = phase
+        this.progress = progress
+        this.message = message
+        this.startedAt = startedAt
+        this.updatedAt = updatedAt
+        this.quality = quality
+        this.profileAlias = profileAlias
+    }
+}
+
+internal class AnonymousType9_87954055FB027B33 {
+    prop id string
+    prop asin string
+    prop title string
+    prop terminalPhase string
+    prop startedAt DateTimeOffset
+    prop completedAt DateTimeOffset
+    prop errorMessage string?
+    prop profileAlias string?
+    prop quality string?
+
+    init(id string, asin string, title string, terminalPhase string, startedAt DateTimeOffset, completedAt DateTimeOffset, errorMessage string?, profileAlias string?, quality string?) {
+        this.id = id
+        this.asin = asin
+        this.title = title
+        this.terminalPhase = terminalPhase
+        this.startedAt = startedAt
+        this.completedAt = completedAt
+        this.errorMessage = errorMessage
+        this.profileAlias = profileAlias
+        this.quality = quality
+    }
+}

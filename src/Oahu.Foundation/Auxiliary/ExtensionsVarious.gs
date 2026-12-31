@@ -218,36 +218,36 @@ func (s string) GetBytes(enc Encoding? = nil)[]uint8 -> Encoding.ASCII.GetBytes(
 
 class JsonExtensions {
     shared {
-        private let _options JsonSerializerOptions = JsonSerializerOptions{
-            TypeInfoResolver: DefaultJsonTypeInfoResolver(),
-            WriteIndented: true,
-            ReadCommentHandling: JsonCommentHandling.Skip,
-            AllowTrailingCommas: true,
-            Converters: {JsonStringEnumConverter()},
-            Encoder: JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            DefaultIgnoreCondition: JsonIgnoreCondition.WhenWritingNull
-        }
-
-        prop Options JsonSerializerOptions {
-            get {
-                return _options
+        /// General-purpose options (indented, relaxed escaping, nulls omitted). Type
+        /// metadata comes from the caller's source-generated context, which must
+        /// enable `UseStringEnumConverter` so enums stay strings.
+        func CreateOptions(resolver IJsonTypeInfoResolver) JsonSerializerOptions {
+            let options = JsonSerializerOptions{
+                TypeInfoResolver: resolver,
+                WriteIndented: true,
+                ReadCommentHandling: JsonCommentHandling.Skip,
+                AllowTrailingCommas: true,
+                Encoder: JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                DefaultIgnoreCondition: JsonIgnoreCondition.WhenWritingNull
             }
+            options.MakeReadOnly()
+            return options
         }
     }
 }
 
-func (any object) SerializeToJsonAny() string? {
+func (any object) SerializeToJsonAny(typeInfo JsonTypeInfo) string? {
     try {
-        let result = JsonSerializer.Serialize(any, any.GetType(), JsonExtensions.Options)
+        let result = JsonSerializer.Serialize(any, typeInfo)
         return result
     } catch (Exception) {
         return nil
     }
 }
 
-func (json string) DeserializeJson[T]() T {
+func (json string) DeserializeJson[T](typeInfo JsonTypeInfo[T]) T {
     try {
-        let result = JsonSerializer.Deserialize[T](json, JsonExtensions.Options)
+        let result = JsonSerializer.Deserialize(json, typeInfo)
         return result
     } catch (Exception) {
         return default(T)

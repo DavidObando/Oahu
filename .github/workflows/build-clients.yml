@@ -22,6 +22,7 @@ jobs:
             label: macOS-ARM64
             runner: macos-latest
           # Goo (the desktop app) needs Apple silicon; Intel gets oahu-cli only.
+          # Native AOT cross-compiles osx-x64 on the Apple silicon runner.
           - runtime: osx-x64
             label: macOS-x64 (oahu-cli only)
             runner: macos-latest
@@ -118,6 +119,21 @@ jobs:
             $SIGN_ARGS \
             $NOTARIZE_ARGS
 
+      - name: Native AOT smoke test
+        run: |
+          if [[ "${{ matrix.runtime }}" == "osx-arm64" ]]; then
+            python3 build/aot-smoke.py \
+              --cli ./artifacts/Oahu.app/Contents/MacOS/oahu-cli \
+              --app ./artifacts/Oahu.app/Contents/MacOS/Oahu
+          elif arch -x86_64 /usr/bin/true 2>/dev/null; then
+            mkdir -p "$RUNNER_TEMP/oahu-x64"
+            tar -xzf ./artifacts/*.tar.gz -C "$RUNNER_TEMP/oahu-x64"
+            # The x64-only binaries run under Rosetta.
+            python3 build/aot-smoke.py --cli "$RUNNER_TEMP/oahu-x64/oahu-cli"
+          else
+            echo "Rosetta is not available; skipping the osx-x64 run"
+          fi
+
       - name: Cleanup keychain
         if: always()
         run: |
@@ -147,11 +163,14 @@ jobs:
         include:
           - runtime: win-x64
             label: Windows-x64
+            runner: windows-latest
+          # Native AOT builds and runs win-arm64 natively.
           - runtime: win-arm64
             label: Windows-ARM64
+            runner: windows-11-arm
 
     name: Build ${{ matrix.label }}
-    runs-on: windows-latest
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout
@@ -179,6 +198,17 @@ jobs:
       - name: Desktop app smoke test
         run: dotnet run --project src/Oahu.App/Oahu.App.gsproj --configuration Release --no-build -- --smoke-test
 
+      - name: Ensure Inno Setup
+        run: |
+          $iscc = @(
+            "${env:LOCALAPPDATA}\Programs\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ }
+          if (-not (Get-Command iscc.exe -ErrorAction SilentlyContinue) -and -not $iscc) {
+            choco install innosetup -y --no-progress
+          }
+
       - name: Publish app
         run: |
           ./build/build-windows.ps1 `
@@ -186,6 +216,14 @@ jobs:
             -Runtime ${{ matrix.runtime }} `
             -OutputDir ./artifacts `
             -CreateInstaller
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Native AOT smoke test
+        run: python build/aot-smoke.py --cli ./artifacts/publish/oahu-cli.exe --app ./artifacts/publish/Oahu.exe
 
       - name: Upload installer
         if: github.event_name != 'pull_request'
@@ -201,12 +239,15 @@ jobs:
         include:
           - runtime: linux-x64
             label: Linux-x64
+            runner: ubuntu-latest
           # Goo ships linux-x64 natives only; ARM64 gets oahu-cli only.
+          # Native AOT builds and runs linux-arm64 natively.
           - runtime: linux-arm64
             label: Linux-ARM64 (oahu-cli only)
+            runner: ubuntu-24.04-arm
 
     name: Build ${{ matrix.label }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
 
     steps:
       - name: Checkout
@@ -234,6 +275,9 @@ jobs:
       - name: Desktop app smoke test
         run: dotnet run --project src/Oahu.App/Oahu.App.gsproj --configuration Release --no-build -- --smoke-test
 
+      - name: Install Native AOT prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
       - name: Publish and package
         run: |
           chmod +x ./build/build-linux.sh
@@ -241,6 +285,16 @@ jobs:
             --configuration Release \
             --runtime ${{ matrix.runtime }} \
             --output ./artifacts
+
+      - name: Native AOT smoke test
+        run: |
+          mkdir -p "$RUNNER_TEMP/oahu"
+          tar -xzf ./artifacts/*.tar.gz -C "$RUNNER_TEMP/oahu"
+          APP_ARG=""
+          if [[ -f "$RUNNER_TEMP/oahu/Oahu" ]]; then
+            APP_ARG="--app $RUNNER_TEMP/oahu/Oahu"
+          fi
+          python3 build/aot-smoke.py --cli "$RUNNER_TEMP/oahu/oahu-cli" $APP_ARG
 
       - name: Upload tarball
         if: github.event_name != 'pull_request'

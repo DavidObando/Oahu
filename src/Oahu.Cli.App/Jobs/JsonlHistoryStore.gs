@@ -9,6 +9,7 @@ import System.Collections.Generic
 import System.IO
 import System.Linq
 import System.Text.Json
+import System.Text.Json.Serialization.Metadata
 import System.Threading
 import System.Threading.Tasks
 
@@ -16,13 +17,13 @@ import System.Threading.Tasks
 /// record on crash can be skipped without corrupting the rest of the file.
 class JsonlHistoryStore {
     private let path string
-    private let options JsonSerializerOptions
+    private let recordInfo JsonTypeInfo[JobRecord]
     private let logger ILogger
 
     init(path string, logger ILogger[JsonlHistoryStore]? = nil) {
         this.path = path
         this.logger = logger ?? NullLogger[JsonlHistoryStore].Instance
-        options = JsonSerializerOptions(AtomicFile.DefaultJsonOptions){WriteIndented = false}
+        recordInfo = AtomicFile.TypeInfo[JobRecord](JsonSerializerOptions(AtomicFile.DefaultJsonOptions){WriteIndented = false})
     }
 
     prop Path string -> path
@@ -32,7 +33,7 @@ class JsonlHistoryStore {
         using let mutationLock = AcquireMutationLockAsync(CancellationToken.None).GetAwaiter().GetResult()
         using let stream = FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read)
         using let writer = StreamWriter(stream)
-        writer.WriteLine(JsonSerializer.Serialize(record, options))
+        writer.WriteLine(JsonSerializer.Serialize(record, recordInfo))
         writer.Flush()
         stream.Flush(flushToDisk: true)
     }
@@ -43,7 +44,7 @@ class JsonlHistoryStore {
 
     private func ParseRecord(line string, lineNumber int32) JobRecord? {
         try {
-            return JsonSerializer.Deserialize[JobRecord](line, options)
+            return JsonSerializer.Deserialize(line, recordInfo)
         } catch (ex JsonException) {
             // Skip torn records, but surface repeated corruption to operators.
             logger.LogWarning(
@@ -196,7 +197,7 @@ class JsonlHistoryStore {
             {
                 using let writer = StreamWriter(fs)
                 for rec in kept {
-                    writer.WriteLine(JsonSerializer.Serialize(rec, options))
+                    writer.WriteLine(JsonSerializer.Serialize(rec, recordInfo))
                 }
                 writer.Flush()
                 fs.Flush(flushToDisk: true)

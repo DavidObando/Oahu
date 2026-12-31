@@ -3,6 +3,7 @@ package Oahu.Cli.App
 import System
 import System.IO
 import System.Text.Json
+import System.Text.Json.Serialization.Metadata
 
 /// Helpers for serialising files atomically: write to a sibling `.tmp`,
 /// flush to disk, then move-overwrite onto the destination. The move on POSIX
@@ -15,11 +16,18 @@ class AtomicFile {
             WriteIndented: true,
             PropertyNamingPolicy: JsonNamingPolicy.CamelCase,
             AllowTrailingCommas: true,
-            ReadCommentHandling: JsonCommentHandling.Skip
+            ReadCommentHandling: JsonCommentHandling.Skip,
+            TypeInfoResolver: CliJsonContext.Default
         }
+
+        /// Source-generated metadata for `T` under [`options`](paramref) (default: (cref:DefaultJsonOptions)).
+        func TypeInfo[T](options JsonSerializerOptions? = nil) JsonTypeInfo[T] -> cast[JsonTypeInfo[T]](
+            (options ?? DefaultJsonOptions).GetTypeInfo(typeof(T))
+        )
 
         /// Serialise [`value`](paramref) as JSON to [`path`](paramref) atomically.
         func WriteAllJson[T](path string, value T, options JsonSerializerOptions? = nil) {
+            let typeInfo = TypeInfo[T](options)
             let dir = Path.GetDirectoryName(path)
             if !string.IsNullOrEmpty(dir) {
                 Directory.CreateDirectory(dir)
@@ -31,7 +39,7 @@ class AtomicFile {
                 // Write + flush(true): fsync the file's bytes so the rename does not promote a partially written file.
                 {
                     using let stream = FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None)
-                    JsonSerializer.Serialize(stream, value, options ?? DefaultJsonOptions)
+                    JsonSerializer.Serialize(stream, value, typeInfo)
                     stream.Flush(flushToDisk: true)
                 }
                 File.Move(tmp, path, overwrite: true)
@@ -55,7 +63,7 @@ class AtomicFile {
                 return default(T?)
             }
             using let stream = File.OpenRead(path)
-            return JsonSerializer.Deserialize[T](stream, options ?? DefaultJsonOptions)
+            return JsonSerializer.Deserialize(stream, TypeInfo[T](options))
         }
     }
 }

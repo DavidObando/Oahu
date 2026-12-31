@@ -43,5 +43,6 @@ class Oahu < Formula
 
   test do
     assert_predicate libexec/"oahu-cli", :executable?
+    assert_match version.to_s, shell_output("#{bin}/oahu-cli --version")
   end
 end

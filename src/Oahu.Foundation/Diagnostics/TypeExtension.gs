@@ -61,6 +61,11 @@ internal class TypeExtension {
     }
 }
 
+@UnconditionalSuppressMessage(
+    "Trimming",
+    "IL2067",
+    Justification: "Best-effort diagnostic dump of a live object's runtime type; trimmed interfaces are simply not listed."
+)
 func (root Type) GetInterfaceHierarchy() IEnumerable[IEnumerable[Type]] {
     let leavesDict = Dictionary[Type, List[Type]]()
     TypeExtension.FindLeaves(root, List[Type](), leavesDict)

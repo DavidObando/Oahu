@@ -68,32 +68,32 @@ mkdir -p "$OUTPUT_DIR"
 
 PUBLISH_DIR="$OUTPUT_DIR/publish"
 
-# Publish self-contained
+# Publish (Native AOT, self-contained)
 if [[ "$WITH_GUI" == "true" ]]; then
   echo "==> Publishing..."
   dotnet publish "$PROJECT" \
     --configuration "$CONFIGURATION" \
     --runtime "$RUNTIME" \
     --self-contained true \
-    -p:PublishTrimmed=false \
     --output "$PUBLISH_DIR"
 else
   echo "==> Skipping the desktop app (no Goo native libraries for $RUNTIME)"
 fi
 
 # Publish oahu-cli into the same folder so it ships alongside the GUI.
-# Shared assemblies (Oahu.*, .NET runtime, etc.) are byte-identical between
-# the two publishes; per-app deps.json/runtimeconfig.json files are named
-# after the assembly so they don't collide (Oahu.* vs oahu-cli.*).
+# Both are Native AOT executables (PublishAot in their projects); they share
+# only native libraries such as libe_sqlite3, which are byte-identical.
 echo "==> Publishing oahu-cli..."
 dotnet publish "$CLI_PROJECT" \
   --configuration "$CONFIGURATION" \
   --runtime "$RUNTIME" \
   --self-contained true \
-  -p:PublishTrimmed=false \
   --output "$PUBLISH_DIR"
 
 echo "  Published to: $PUBLISH_DIR"
+
+# Drop debug symbols (.dSYM/.pdb/.dbg) and doc XML: Native AOT binaries don't need them.
+find "$PUBLISH_DIR" -maxdepth 1 \( -name '*.dSYM' -o -name '*.pdb' -o -name '*.dbg' -o -name '*.xml' \) -exec rm -rf {} +
 
 # Make the executables actually executable
 if [[ -f "$PUBLISH_DIR/$APP_NAME" ]]; then

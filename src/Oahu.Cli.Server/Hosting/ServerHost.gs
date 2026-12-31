@@ -10,7 +10,10 @@ import Microsoft.AspNetCore.Server.Kestrel.Core
 import Microsoft.Extensions.DependencyInjection
 import Microsoft.Extensions.Hosting
 import Microsoft.Extensions.Logging
+import ModelContextProtocol
 import ModelContextProtocol.Server
+import Oahu.Cli.Server
+import System.Text.Json
 import Oahu.Cli.App.Auth
 import Oahu.Cli.App.Config
 import Oahu.Cli.App.Doctor
@@ -115,6 +118,23 @@ class ServerHost {
     }
 
     shared {
+        /// MCP tool argument/result options: the SDK defaults plus the server's source-generated
+        /// metadata, so tool results serialize without reflection under Native AOT.
+        prop McpSerializerOptions JsonSerializerOptions {
+            get {
+                return mcpSerializerOptions ??= CreateMcpSerializerOptions()
+            }
+        }
+
+        private var mcpSerializerOptions JsonSerializerOptions? = nil
+
+        private func CreateMcpSerializerOptions() JsonSerializerOptions {
+            let options = JsonSerializerOptions(McpJsonUtilities.DefaultOptions)
+            options.TypeInfoResolverChain.Add(ServerJsonContext.Default)
+            options.MakeReadOnly()
+            return options
+        }
+
         /// Build a (cref:WebApplication) ready to be started. Public so tests can
         /// construct it without going through (cref:RunAsync).
         func BuildHttpApp(options ServerOptions, factories ServiceFactories) WebApplication {
@@ -155,6 +175,11 @@ class ServerHost {
                     kestrel.Limits.MaxRequestBodySize = 256L * 1024L
                 }
             )
+            builder.Services.ConfigureHttpJsonOptions(
+                (json Microsoft.AspNetCore.Http.Json.JsonOptions) -> {
+                    json.SerializerOptions.TypeInfoResolverChain.Insert(0, ServerJsonContext.Default)
+                }
+            )
             RegisterShared(builder.Services, options, factories, ServerTransport.Http)
             let app = builder.Build()
             if useUnix {
@@ -178,7 +203,7 @@ class ServerHost {
             builder.Logging.ClearProviders()
             builder.Logging.AddProvider(StderrLoggerProvider())
             RegisterShared(builder.Services, options, factories, ServerTransport.Stdio)
-            builder.Services.AddMcpServer().WithStdioServerTransport().WithTools[McpTools]()
+            builder.Services.AddMcpServer().WithStdioServerTransport().WithTools[McpTools](McpSerializerOptions)
             return builder.Build()
         }
 

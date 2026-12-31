@@ -43,7 +43,7 @@ func Main(args []string) int32 {
         Log(1, "Program", () -> "${ApplEnv.ApplName} ${ApplEnv.AssemblyVersion}")
         Logging.Level = 3
         Logging.InstantFlush = true
-        let settings = SettingsManager.GetUserSettings[UserSettings]()
+        let settings = SettingsManager.GetUserSettings(PresentationJsonContext.UserSettingsInfo)!!
         let client = AudibleClient(settings.ConfigSettings, settings.DownloadSettings, Program.HardwareIdProvider())
         uiStore = UiSettingsStore(UiSettingsStore.Default())
         vm = ShellViewModel(CoreBackend(client, settings), settings, uiStore)

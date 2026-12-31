@@ -7,6 +7,7 @@ import System.Globalization
 import System.IO
 import System.Security.Cryptography
 import System.Text
+import Oahu.Cli.Server
 import System.Text.Json
 import System.Threading
 import SystemObject = System.Object
@@ -61,7 +62,7 @@ class AuditLog {
                 ["outcome"] = outcome,
                 ["latencyMs"] = latencyMs
             }
-            let line = JsonSerializer.Serialize(entry)
+            let line = ServerJsonContext.Serialize(entry)
             lock Sync {
                 {
                     using let fs = FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read)
@@ -103,7 +104,7 @@ class AuditLog {
             for kvp in args {
                 sorted[kvp.Key] = kvp.Value
             }
-            let json = JsonSerializer.Serialize(sorted)
+            let json = ServerJsonContext.Serialize(sorted)
             return "sha256:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(json))).ToLowerInvariant()
         }
     }

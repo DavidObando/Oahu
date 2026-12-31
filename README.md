@@ -135,18 +135,23 @@ dotnet run --project src/Oahu.Cli/Oahu.Cli.gsproj
 # Run a CLI subcommand
 dotnet run --project src/Oahu.Cli/Oahu.Cli.gsproj -- library list --json
 
-# Publish for macOS (Apple Silicon)
-dotnet publish src/Oahu.App/Oahu.App.gsproj \
-  -r osx-arm64 -c Release --self-contained
+# Publish as Native AOT (both apps set PublishAot; pick the RID you are on)
+dotnet publish src/Oahu.App/Oahu.App.gsproj -r osx-arm64 -c Release
+dotnet publish src/Oahu.Cli/Oahu.Cli.gsproj -r osx-arm64 -c Release
 
-# Publish for Windows
-dotnet publish src/Oahu.App/Oahu.App.gsproj \
-  -r win-x64 -c Release --self-contained
-
-# Publish for Linux
-dotnet publish src/Oahu.App/Oahu.App.gsproj \
-  -r linux-x64 -c Release --self-contained
+# Smoke-test published binaries (CLI commands, MCP, HTTP, desktop --smoke-test)
+python3 build/aot-smoke.py --cli <publish-dir>/oahu-cli --app <publish-dir>/Oahu
 ```
+
+Both executables publish as [Native AOT](https://learn.microsoft.com/dotnet/core/deploying/native-aot/):
+single native binaries with no .NET runtime to install. Native AOT needs the
+platform's native toolchain (Xcode command-line tools on macOS, `clang` and
+`zlib1g-dev` on Linux, the Visual Studio C++ build tools on Windows) and builds
+for the host OS only; macOS can also target the other CPU architecture. Because
+there is no reflection at runtime, JSON goes through source-generated contexts
+(`CoreJsonContext`, `CliJsonContext`, `ServerJsonContext`, ...): register any new
+serialized type there. `JsonCompatibilityTests` checks the output is byte-identical
+to the old reflection-based files.
 
 ### Build scripts
 

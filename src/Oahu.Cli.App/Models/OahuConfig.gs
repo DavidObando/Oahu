@@ -16,7 +16,7 @@ data class OahuConfig {
         get {
             return _downloadDirectory
         }
-        init {
+        set {
             _downloadDirectory = value
         }
     }
@@ -27,7 +27,7 @@ data class OahuConfig {
         get {
             return _defaultQuality
         }
-        init {
+        set {
             _defaultQuality = value
         }
     }
@@ -38,24 +38,24 @@ data class OahuConfig {
         get {
             return _maxParallelJobs
         }
-        init {
+        set {
             _maxParallelJobs = value
         }
     }
 
     prop KeepEncryptedFiles bool {
         get;
-        init;
+        set;
     }
 
     prop MultiPartDownload bool {
         get;
-        init;
+        set;
     }
 
     prop ExportToAax bool {
         get;
-        init;
+        set;
     }
 
     private var _exportDirectory string = ""
@@ -64,14 +64,14 @@ data class OahuConfig {
         get {
             return _exportDirectory
         }
-        init {
+        set {
             _exportDirectory = value
         }
     }
 
     prop DefaultProfileAlias string? {
         get;
-        init;
+        set;
     }
 
     /// Name of the active TUI theme (case-insensitive). Null/empty means "use the built-in
@@ -80,7 +80,7 @@ data class OahuConfig {
     /// the persisted value is unknown so a stale config never wedges startup.
     prop Theme string? {
         get;
-        init;
+        set;
     }
 
     /// When true, the credentials store falls back to a passphrase-protected file when no native keyring is
@@ -88,7 +88,7 @@ data class OahuConfig {
     /// Off by default — the design's stance is "fail closed" rather than silently store secrets in a file.
     prop AllowEncryptedFileCredentials bool {
         get;
-        init;
+        set;
     }
 
     /// Captures any JSON properties that were present on disk but are not declared above.
@@ -96,7 +96,7 @@ data class OahuConfig {
     @JsonExtensionData
     prop ExtraProperties Dictionary[string, JsonElement]? {
         get;
-        init;
+        set;
     }
 
     shared {

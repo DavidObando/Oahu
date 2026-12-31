@@ -402,7 +402,7 @@ class JobScheduler : IJobService, IAsyncDisposable {
         }
     }
 
-    private class PersistedJob {
+    internal class PersistedJob {
         private var _id string = string.Empty
 
         prop Id string {

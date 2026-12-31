@@ -14,8 +14,7 @@ class EnumUtil {
 
         // Note: constraint System.Enum available in C# 7.3
         func GetValues[T Enum struct]() IEnumerable[T] {
-            let values = Enum.GetValues(typeof(T))
-            return values.Cast[T]().ToList()
+            return Enum.GetValues[T]().ToList()
         }
 
         // Note: constraint System.Enum available in C# 7.3

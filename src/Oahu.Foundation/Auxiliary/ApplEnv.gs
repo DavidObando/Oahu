@@ -46,7 +46,7 @@ class ApplEnv {
         }
 
         private let _assemblyTitle string = GetAttribute[AssemblyTitleAttribute]()?.Title ??
-            Path.GetFileNameWithoutExtension(ExecutingAssembly.Location)
+            (ExecutingAssembly.GetName().Name ?? string.Empty)
 
         prop AssemblyTitle string {
             get {
