@@ -43,8 +43,8 @@ class DatabaseKeyLookup {
             try {
                 let dbDir = Path.GetDirectoryName(dbPath)!!
                 let dbFile = Path.GetFileName(dbPath)
-                using let db = BookDbContext(dbDir, dbFile)
-                let book Book? = db.Books.FirstOrDefault((b Book) -> b.Asin == asin)
+                using let db = SqliteBookStore(dbDir, dbFile)
+                let book = db.ReadBook(asin)
                 if book == nil {
                     return (
                         DiagnosticCheck{

@@ -117,7 +117,7 @@ Oahu.Foundation/
 
 **References**: Oahu.Foundation (replaces AuxLib.core + CommonTypes.lib.core)
 
-**NuGet**: `Microsoft.EntityFrameworkCore.Sqlite`, `.Proxies`, `.Design`, `.Tools`
+**NuGet**: `Microsoft.Data.Sqlite` and the pinned native SQLite library.
 
 ### Oahu.Core (merges 2 projects)
 
@@ -259,7 +259,7 @@ Oahu.App/
 
 ## Risk Mitigation
 
-1. **EF Core Migrations**: Migrations reference the old `BooksDbContext` namespace. The migration files themselves encode the namespace in their class declarations. We must update these carefully and verify `dotnet ef migrations list` works.
+1. **Database migrations**: Versioned SQLite scripts retain the original migration IDs so existing library databases can upgrade in place.
 
 2. **Avalonia XAML namespaces**: `.axaml` files reference CLR namespaces via `xmlns:local="clr-namespace:..."`. All must be updated to new namespaces.
 

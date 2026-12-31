@@ -162,7 +162,7 @@ class ApplEnv {
         ///
         /// Must be called before any code path touches the affected directories or
         /// any type that captures them in static fields (e.g. before
-        /// `Oahu.Core.AudibleClient`, `Oahu.BooksDatabase.BookDbContext`).
+        /// `Oahu.Core.AudibleClient`, `Oahu.BooksDatabase.LibraryDatabase`).
         func OverrideApplName(name string) {
             if string.IsNullOrWhiteSpace(name) {
                 throw ArgumentException("name must not be null or empty", "name")

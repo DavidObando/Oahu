@@ -81,7 +81,7 @@ class CoreBackend : IOahuBackend {
         return !profiles.IsNullOrEmpty()
     }
 
-    func InitializeDatabaseAsync() Task[bool] -> Task.Run[bool](() -> BookDbContextLazyLoad.StartupAsync())
+    func InitializeDatabaseAsync() Task[bool] -> LibraryDatabase.StartupAsync()
 
     async func LoadProfileAsync(saved IProfileAliasKey?) Task[LoadedProfile?] {
         api = nil

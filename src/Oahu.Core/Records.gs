@@ -85,18 +85,16 @@ internal open data class ProductComponentPair(Product Product, Component Compone
 internal open data class ProfileBundle(Profile IProfile, Key IProfileKey, AliasKey IProfileAliasKey?) { }
 
 internal open data class BookCompositeLists(
-    BookAsins List[string],
-    KnownAccountIds List[int32],
-    Conversions List[Conversion],
-    Components List[Component],
+    Books Dictionary[string, Book],
+    AccountIds HashSet[int32],
     Series List[Oahu.BooksDatabase.Series],
-    SeriesBooks List[SeriesBook],
     Authors List[Oahu.BooksDatabase.Author],
     Narrators List[Oahu.BooksDatabase.Narrator],
     Genres List[Genre],
     Ladders List[Oahu.BooksDatabase.Ladder],
     Rungs List[Rung],
-    Codecs List[Oahu.BooksDatabase.Codec]
+    Codecs List[Oahu.BooksDatabase.Codec],
+    PseudoAsins List[PseudoAsin]
 ) { }
 
 internal open data class ConfigurationTokenResult(Token string, Weak bool) { }

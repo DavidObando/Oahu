@@ -35,7 +35,7 @@ data class LibraryFilter {
 
 /// Library boundary — list/show/sync. Phase 3 ships this interface plus a fake.
 /// The Core-backed `BookLibraryService` wrapping `Oahu.Core.IBookLibrary`
-/// + `BooksDbContext` lands in Phase 4 alongside `library list/sync/show`.
+/// and the SQLite store backs `library list/sync/show`.
 interface ILibraryService {
     func ListAsync(filter LibraryFilter? = nil, cancellationToken CancellationToken = default(CancellationToken)) Task[
         IReadOnlyList[LibraryItem]

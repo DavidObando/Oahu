@@ -7,7 +7,7 @@ import System.Linq
 import System.Text
 import System.Text.RegularExpressions
 import System.Threading.Tasks
-import Microsoft.EntityFrameworkCore
+import Microsoft.Data.Sqlite
 import Oahu.Aux
 import Oahu.Aux.Extensions
 import Oahu.BooksDatabase
@@ -27,6 +27,8 @@ internal class BookLibrary : IBookLibrary {
     /// value of a book being saved on another.
     private let attachedGate Object = Object()
 
+    private data class FileState(State EConversionState, LastUpdate DateTime, DownloadFileName string?) { }
+
     init(dbDir string? = nil) {
         this.DbDir = dbDir
     }
@@ -44,14 +46,14 @@ internal class BookLibrary : IBookLibrary {
     async func AddCoverImagesAsync(downloadFunc async (string?) -> []?uint8) {
         using let logGuard = LogGuard(3, this)
         Directory.CreateDirectory(ImgDir)
-        using let dbContext = BookDbContextLazyLoad(DbDir)
+        using let dbContext = SqliteBookStore(DbDir)
         let files = Directory.GetFiles(ImgDir)
         let books = dbContext
-            .Books
-            .ToList()
+            .Books.ReadAll()
             .Where((c Book) -> c.CoverImageFile == nil || !files.Contains(c.CoverImageFile!!))
             .ToList()
         Log(3, this, () -> "#img=${books.Count}")
+        let updated = List[Book]()
         for book in books {
             Log(3, this, () -> book.ToString())
             let url string? = book.CoverImageUrl
@@ -71,11 +73,18 @@ internal class BookLibrary : IBookLibrary {
             try {
                 await File.WriteAllBytesAsync(path, img)
                 book.CoverImageFile = path
+                updated.Add(book)
             } catch (exc Exception) {
                 Log(1, this, () -> "Cover save failed for ${book.Asin}: ${exc.Summary()}")
             }
         }
-        dbContext.SaveChanges()
+        if updated.Count > 0 {
+            using let tx = dbContext.Begin()
+            for book in updated {
+                dbContext.Books.Update(book, tx, "CoverImageFile")
+            }
+            tx.Commit()
+        }
     }
 
     func GetBooks(profileId ProfileId) IEnumerable[Book] {
@@ -87,25 +96,10 @@ internal class BookLibrary : IBookLibrary {
                 return cached
             }
         }
-        using let dbContext = BookDbContext(DbDir)
-        // using var rg = new ResourceGuard (x => dbContext.ChangeTracker.LazyLoadingEnabled = !x);
-        let books IEnumerable[Book] = dbContext
-            .Books
-            .Include((b Book) -> b.Conversion)
-            .Include((b Book) -> b.Components!!)
-            .ThenInclude((c Component) -> c.Conversion)
-            .Include((b Book) -> b.Authors)
-            .Include((b Book) -> b.Narrators)
-            .Include((b Book) -> b.Series!!)
-            .ThenInclude((s SeriesBook) -> s.Series)
-            .Include((b Book) -> b.Ladders!!)
-            .ThenInclude((l Oahu.BooksDatabase.Ladder) -> l.Rungs!!)
-            .ThenInclude((r Rung) -> r.Genre)
-            .Include((b Book) -> b.Genres)
-            .Include((b Book) -> b.Codecs)
-            .ToList()
+        using let dbContext = SqliteBookStore(DbDir)
+        let books = dbContext.Load(includeChapters: false).Books
         let booksByProfile = books.Where(
-            (b Book) -> b.Conversion!!.AccountId == profileId.AccountId && b.Conversion!!.Region == profileId.Region
+            (b Book) -> b.Conversion != nil && b.Conversion!!.AccountId == profileId.AccountId && b.Conversion!!.Region == profileId.Region
         )
             .ToList()
         lock BookCache {
@@ -117,8 +111,8 @@ internal class BookLibrary : IBookLibrary {
 
     func GetAccountAliases() IEnumerable[AccountAlias] {
         using let logGuard = LogGuard(3, this)
-        using let dbContext = BookDbContextLazyLoad(DbDir)
-        let accounts = dbContext.Accounts.ToList()
+        using let dbContext = SqliteBookStore(DbDir)
+        let accounts = dbContext.Accounts.ReadAll()
         let contexts = accounts.Select((a Account) -> AccountAlias(a.AudibleId!!, a.Alias)).ToList()
         Log(3, this, () -> "#contexts=${contexts.Count}")
         return contexts
@@ -126,22 +120,22 @@ internal class BookLibrary : IBookLibrary {
 
     func GetAccountId(profile IProfile?, newAlias bool) AccountAliasContext {
         using let logGuard = LogGuard(3, this)
-        using let dbContext = BookDbContextLazyLoad(DbDir)
+        using let dbContext = SqliteBookStore(DbDir)
+        using let tx = dbContext.Begin()
+        let accounts = dbContext.Accounts.ReadAll(tx)
         let GetAliasHashes = func () List[uint32] {
-            return dbContext
-                .Accounts
-                .ToList()
+            return accounts
                 .Where((a Account) -> !a.Alias.IsNullOrWhiteSpace())
                 .Select((a Account) -> a.Alias.Checksum32())
                 .ToList()
         }
         let accountId = profile!!.CustomerInfo!!.AccountId
-        var account Account? = dbContext.Accounts.FirstOrDefault((a Account) -> a.AudibleId == accountId)
+        var account Account? = accounts.FirstOrDefault((a Account) -> a.AudibleId == accountId)
         if account == nil {
             let hashes = GetAliasHashes()
             account = Account{AudibleId: accountId}
-            dbContext.Accounts.Add(account)
-            dbContext.SaveChanges()
+            dbContext.Accounts.Insert(account, tx)
+            tx.Commit()
             return AccountAliasContext(account.Id, profile!!.CustomerInfo!!.Name, hashes)
         } else {
             if account.Alias.IsNullOrWhiteSpace() || newAlias {
@@ -176,10 +170,9 @@ internal class BookLibrary : IBookLibrary {
             return false
         }
         using let logGuard = LogGuard(3, this, () -> "asin = $asin")
-        using let dbContext = BookDbContextLazyLoad(DbDir)
-        // Filter by profile in memory: Conversion is a lazy-loaded navigation property.
-        let book Book? = dbContext
-            .Books
+        using let dbContext = SqliteBookStore(DbDir)
+        using let tx = dbContext.Begin()
+        let book Book? = dbContext.Load(tx, includeChapters: false).Books
             .Where((b Book) -> b.Asin == asin)
             .ToList()
             .FirstOrDefault(
@@ -191,7 +184,8 @@ internal class BookLibrary : IBookLibrary {
             return false
         }
         book.Deleted = true
-        dbContext.SaveChanges()
+        dbContext.Books.Update(book, tx, "Deleted")
+        tx.Commit()
         lock BookCache {
             BookCache.Remove(profileId)
         }
@@ -201,9 +195,11 @@ internal class BookLibrary : IBookLibrary {
 
     func RemoveAccountId(key IProfileKey) bool {
         using let logGuard = LogGuard(3, this, () -> "id = ${key.Id}")
-        using let dbContext = BookDbContextLazyLoad(DbDir)
+        using let dbContext = SqliteBookStore(DbDir)
+        using let tx = dbContext.Begin()
+        let snapshot = dbContext.Load(tx, includeChapters: false)
         let accountId string? = key.AccountId
-        let account Account? = dbContext.Accounts.FirstOrDefault((a Account) -> a.AudibleId == accountId)
+        let account Account? = snapshot.Accounts.FirstOrDefault((a Account) -> a.AudibleId == accountId)
         if account == nil {
             return false
         }
@@ -211,15 +207,16 @@ internal class BookLibrary : IBookLibrary {
         // content still refers to it orphans that content, and registering the same Audible account
         // again allocates a fresh id, so the library would come back empty. Keep the id mapping and
         // only drop the alias in that case.
-        let hasLocalContent = dbContext.Conversions.Any((c Conversion) -> c.AccountId == account.Id)
+        let hasLocalContent = snapshot.Conversions.Any((c Conversion) -> c.AccountId == account.Id)
         if hasLocalContent {
             Log(3, this, () -> "id = ${account.Id} retained, local library content still references it")
             account.Alias = nil
-            dbContext.SaveChanges()
+            dbContext.Accounts.Update(account, tx, "Alias")
+            tx.Commit()
             return true
         }
-        dbContext.Accounts.Remove(account)
-        dbContext.SaveChanges()
+        dbContext.Accounts.Delete(account, tx)
+        tx.Commit()
         return true
     }
 
@@ -230,30 +227,38 @@ internal class BookLibrary : IBookLibrary {
     func SaveFileNameSuffix(conversion Conversion, suffix string) {
         using let logGuard = LogGuard(4, this)
         lock attachedGate {
-            using let dbContext = BookDbContext(DbDir)
-            dbContext.Conversions.Attach(conversion)
-            conversion.DownloadFileName += suffix
-            dbContext.SaveChanges()
+            using let dbContext = SqliteBookStore(DbDir)
+            using let tx = dbContext.Begin()
+            let saved = dbContext.Conversions.Get(conversion.Id, tx)
+            if saved == nil {
+                return
+            }
+            saved.DownloadFileName += suffix
+            dbContext.Conversions.Update(saved, tx, "DownloadFileName")
+            tx.Commit()
+            conversion.DownloadFileName = saved.DownloadFileName
         }
     }
 
     func SavePersistentState(conversion Conversion, state EConversionState) {
         using let logGuard = LogGuard(4, this)
         lock attachedGate {
-            using let dbContext = BookDbContext(DbDir)
-            let conv Conversion? = dbContext.Conversions.FirstOrDefault((c Conversion) -> conversion.Id == c.Id)
+            using let dbContext = SqliteBookStore(DbDir)
+            using let tx = dbContext.Begin()
+            let conv = dbContext.Conversions.Get(conversion.Id, tx)
             if conv == nil {
                 return
             }
             UpdateState(conv, state, conversion)
-            dbContext.SaveChanges()
+            dbContext.Conversions.Update(conv, tx, "State", "LastUpdate")
+            tx.Commit()
         }
     }
 
     func RestorePersistentState(conversion Conversion) {
         using let logGuard = LogGuard(4, this)
-        using let dbContext = BookDbContext(DbDir)
-        let saved Conversion? = dbContext.Conversions.FirstOrDefault((c Conversion) -> c.Id == conversion.Id)
+        using let dbContext = SqliteBookStore(DbDir)
+        let saved = dbContext.Conversions.Get(conversion.Id)
         if saved != nil {
             conversion.State = saved.State
         }
@@ -261,21 +266,22 @@ internal class BookLibrary : IBookLibrary {
 
     func GetPersistentState(conversion Conversion) EConversionState {
         using let logGuard = LogGuard(4, this)
-        using let dbContext = BookDbContext(DbDir)
-        let saved Conversion? = dbContext.Conversions.FirstOrDefault((c Conversion) -> c.Id == conversion.Id)
+        using let dbContext = SqliteBookStore(DbDir)
+        let saved = dbContext.Conversions.Get(conversion.Id)
         return saved?.State ?? EConversionState.Unknown
     }
 
     func UpdateComponentProduct(componentPairs IEnumerable[ProductComponentPair]) {
         using let logGuard = LogGuard(3, this)
         lock attachedGate {
-            using let dbContext = BookDbContext(DbDir)
+            using let dbContext = SqliteBookStore(DbDir)
+            using let tx = dbContext.Begin()
             for (item, comp) in componentPairs {
-                dbContext.Components.Attach(comp)
                 comp.RunTimeLengthSeconds = item.RuntimeLengthMin * 60
                 comp.Title = item.Title
+                dbContext.Components.Update(comp, tx, "RunTimeLengthSeconds", "Title")
             }
-            dbContext.SaveChanges()
+            tx.Commit()
         }
     }
 
@@ -286,32 +292,21 @@ internal class BookLibrary : IBookLibrary {
         using let logGuard = LogGuard(3, this, () -> item.ToString())
         try {
             lock attachedGate {
-                using let dbContext = BookDbContext(DbDir)
+                using let dbContext = SqliteBookStore(DbDir)
                 if item is Book book {
-                    dbContext.Books.Attach(book)
-                    dbContext.Entry(book).Reference((b Book) -> b.ChapterInfo).Load()
-                    if book.ChapterInfo == nil {
-                        return
+                    book.ChapterInfo = dbContext.ReadChapterInfo(book.Id, nil)
+                    if book.ChapterInfo != nil {
+                        book.ChapterInfo!!.Book = book
                     }
-                    dbContext
-                        .Entry(book.ChapterInfo!!)
-                        .Collection((ci Oahu.BooksDatabase.ChapterInfo) -> ci.Chapters)
-                        .Load()
                 } else if item is Component comp {
-                    dbContext.Components.Attach(comp)
-                    dbContext.Entry(comp).Reference((c Component) -> c.ChapterInfo).Load()
-                    if comp.ChapterInfo == nil {
-                        return
+                    comp.ChapterInfo = dbContext.ReadChapterInfo(nil, comp.Id)
+                    if comp.ChapterInfo != nil {
+                        comp.ChapterInfo!!.Component = comp
                     }
-                    dbContext
-                        .Entry(comp.ChapterInfo!!)
-                        .Collection((ci Oahu.BooksDatabase.ChapterInfo) -> ci.Chapters)
-                        .Load()
                 }
                 if item.ChapterInfo?.Chapters == nil {
                     return
                 }
-                GetChapters(dbContext, item.ChapterInfo!!.Chapters!!)
                 SortChapters(item.ChapterInfo!!.Chapters!!)
             }
         } catch (exc Exception) {
@@ -337,15 +332,10 @@ internal class BookLibrary : IBookLibrary {
         using let logGuard = LogGuard(3, this, () -> conversion.ToString())
         try {
             lock attachedGate {
-                using let dbContext = BookDbContext(DbDir)
-                dbContext.Conversions.Attach(conversion)
+                using let dbContext = SqliteBookStore(DbDir)
+                using let tx = dbContext.Begin()
                 conversion.DownloadUrl = license!!.ContentMetadata!!.ContentUrl.OfflineUrl
                 let product = conversion.BookCommon!!
-                if product is Component comp {
-                    dbContext.Components.Attach(comp)
-                } else if product is Book book {
-                    dbContext.Books.Attach(book)
-                }
                 let voucher Voucher? = license!!.Voucher
                 // Key and IV
                 product.LicenseKey = (voucher?.Key)!!
@@ -359,9 +349,17 @@ internal class BookLibrary : IBookLibrary {
                     product.RunTimeLengthSeconds = runtime
                 }
                 // chapters
-                AddChapters(dbContext, license, conversion)
+                AddChapters(dbContext, tx, license, conversion)
                 UpdateState(conversion, EConversionState.LicenseGranted)
-                dbContext.SaveChanges()
+                if product is Book book {
+                    dbContext.Books.Update(book, tx, "LicenseKey", "LicenseIv", "DownloadQuality", "FileCodec",
+                        "BitRate", "SampleRate", "FileSizeBytes", "RunTimeLengthSeconds")
+                } else if product is Component comp {
+                    dbContext.Components.Update(comp, tx, "LicenseKey", "LicenseIv", "DownloadQuality", "FileCodec",
+                        "BitRate", "SampleRate", "FileSizeBytes", "RunTimeLengthSeconds")
+                }
+                dbContext.Conversions.Update(conversion, tx, "DownloadFileName", "State", "LastUpdate")
+                tx.Commit()
                 return aq
             }
         } catch (exc Exception) {
@@ -378,14 +376,16 @@ internal class BookLibrary : IBookLibrary {
         interactCallback IInteractionCallback[InteractionMessage[BookLibInteract], bool?]?
     ) {
         using let lg = LogGuard(3, this)
-        using let dbContext = BookDbContextLazyLoad(DbDir)
+        using let dbContext = SqliteBookStore(DbDir)
         let collectedCallbacks = List[IConversion]()
         var checkUpdateAnswer bool? = nil
         let Callback = func (conv IConversion) {
             collectedCallbacks.Add(conv)
         }
-        var conversions = dbContext.Conversions.ToList()
-        conversions = conversions.Where(
+        let allConversions = dbContext.Load(includeChapters: false).Conversions
+        let before = allConversions.ToDictionary((c Conversion) -> c.Id,
+            (c Conversion) -> FileState(c.State, c.LastUpdate, c.DownloadFileName))
+        let conversions = allConversions.Where(
             (c Conversion) -> c.AccountId == profileId.AccountId && c.Region == profileId.Region
         )
             .ToList()
@@ -424,12 +424,30 @@ internal class BookLibrary : IBookLibrary {
             if !(checkUpdateAnswer != nil) {
                 return
             }
-            for id in collectedCallbacks.Select((c IConversion) -> c.Id).Distinct() {
-                let resolved = dbContext.Conversions.Local.First((c Conversion) -> c.Id == id)
+            let resolvedConversions = collectedCallbacks.Select((c IConversion) -> c.Id).Distinct()
+                .Select((id int32) -> allConversions.First((c Conversion) -> c.Id == id)).ToList()
+            for resolved in resolvedConversions {
                 callbackRefConversion(resolved)
             }
             if checkUpdateAnswer {
-                dbContext.SaveChanges()
+                using let tx = dbContext.Begin()
+                for resolved in allConversions {
+                    let original = before[resolved.Id]
+                    let columns = List[string]()
+                    if original.State != resolved.State {
+                        columns.Add("State")
+                    }
+                    if original.LastUpdate != resolved.LastUpdate {
+                        columns.Add("LastUpdate")
+                    }
+                    if original.DownloadFileName != resolved.DownloadFileName {
+                        columns.Add("DownloadFileName")
+                    }
+                    if columns.Count > 0 {
+                        dbContext.Conversions.Update(resolved, tx, columns.ToArray())
+                    }
+                }
+                tx.Commit()
             }
         }
     }
@@ -446,26 +464,10 @@ internal class BookLibrary : IBookLibrary {
         exportSettings IExportSettings?
     ) int32 {
         using let lg = LogGuard(3, this)
-        using let dbContext = BookDbContext(DbDir)
-        // Load books with full graph, matching the GetBooks() query shape,
-        // so the cached objects and DB stay in sync.
-        let books IEnumerable[Book] = dbContext
-            .Books
-            .Include((b Book) -> b.Conversion)
-            .Include((b Book) -> b.Components!!)
-            .ThenInclude((c Component) -> c.Conversion)
-            .Include((b Book) -> b.Authors)
-            .Include((b Book) -> b.Narrators)
-            .Include((b Book) -> b.Series!!)
-            .ThenInclude((s SeriesBook) -> s.Series)
-            .Include((b Book) -> b.Ladders!!)
-            .ThenInclude((l Oahu.BooksDatabase.Ladder) -> l.Rungs!!)
-            .ThenInclude((r Rung) -> r.Genre)
-            .Include((b Book) -> b.Genres)
-            .Include((b Book) -> b.Codecs)
-            .ToList()
+        using let dbContext = SqliteBookStore(DbDir)
+        let books = dbContext.Load(includeChapters: false).Books
         let booksByProfile = books.Where(
-            (b Book) -> b.Conversion!!.AccountId == profileId.AccountId && b.Conversion!!.Region == profileId.Region
+            (b Book) -> b.Conversion != nil && b.Conversion!!.AccountId == profileId.AccountId && b.Conversion!!.Region == profileId.Region
         )
             .ToList()
         // Collect all conversions (book-level and component-level) in terminal states
@@ -496,7 +498,7 @@ internal class BookLibrary : IBookLibrary {
         }
         let dnldDir string? = downloadSettings?.DownloadDirectory
         let exportDir string? = exportSettings?.ExportDirectory
-        var resetCount = 0
+        let reset = List[Conversion]()
         for conv in candidateConversions {
             let fileExists = switch conv.State {
                 case EConversionState.LocalUnlocked: OutputFileExists(conv, R.DecryptedFileExt, dnldDir)
@@ -512,11 +514,16 @@ internal class BookLibrary : IBookLibrary {
                 )
                 UpdateState(conv, EConversionState.Remote)
                 conv.DownloadFileName = nil
-                resetCount++
+                reset.Add(conv)
             }
         }
+        let resetCount = reset.Count
         if resetCount > 0 {
-            dbContext.SaveChanges()
+            using let tx = dbContext.Begin()
+            for conv in reset {
+                dbContext.Conversions.Update(conv, tx, "State", "LastUpdate", "DownloadFileName")
+            }
+            tx.Commit()
             Log(3, this, () -> "reset $resetCount conversion(s) to Remote")
         }
         // Populate the book cache with the objects we just loaded and verified.
@@ -533,13 +540,15 @@ internal class BookLibrary : IBookLibrary {
         if alias.IsNullOrWhiteSpace() {
             return
         }
-        using let dbContext = BookDbContextLazyLoad(DbDir)
-        let account Account? = dbContext.Accounts.FirstOrDefault((a Account) -> a.Id == id)
+        using let dbContext = SqliteBookStore(DbDir)
+        using let tx = dbContext.Begin()
+        let account = dbContext.Accounts.Get(id, tx)
         if account == nil {
             return
         }
         account.Alias = alias!!
-        dbContext.SaveChanges()
+        dbContext.Accounts.Update(account, tx, "Alias")
+        tx.Commit()
     }
 
     private func CheckRemoved(conv Conversion, callback(IConversion?) -> void) {
@@ -725,36 +734,25 @@ internal class BookLibrary : IBookLibrary {
     }
 
     private func AddRemBooks(libProducts List[Product], profileId ProfileId, resync bool) {
+        let invalidated = HashSet[ProfileId]{profileId}
         lock BookCache {
             BookCache.Remove(profileId)
         }
-        using let dbContext = BookDbContextLazyLoad(DbDir)
-        let bcl = BookCompositeLists(
-            dbContext.Books.Select((b Book) -> b.Asin).Where((a string?) -> a != nil).Select((a string?) -> a!!).ToList(),
-            dbContext.Accounts.Select((a Account) -> a.Id).ToList(),
-            dbContext.Conversions.ToList(),
-            dbContext.Components.ToList(),
-            dbContext.Series.ToList(),
-            dbContext.SeriesBooks.ToList(),
-            dbContext.Authors.ToList(),
-            dbContext.Narrators.ToList(),
-            dbContext.Genres.ToList(),
-            dbContext.Ladders.ToList(),
-            dbContext.Rungs.ToList(),
-            dbContext.Codecs.ToList()
-        )
-        var page = 0
-        var remaining = libProducts.Count
-        while remaining > 0 {
-            let count = Math.Min(remaining, PageSize)
-            let start = page * PageSize
-            page++
-            remaining -= count
-            let subrange = libProducts.GetRange(start, count)
-            AddPageBooks(dbContext, bcl, subrange, profileId, resync)
-        }
-        if resync {
-            RemoveBooks(dbContext, bcl, libProducts, profileId)
+        try {
+            using let db = SqliteBookStore(DbDir)
+            for var start = 0; start < libProducts.Count; start += PageSize {
+                let count = Math.Min(libProducts.Count - start, PageSize)
+                AddPageBooks(db, libProducts.GetRange(start, count), profileId, resync, invalidated)
+            }
+            if resync {
+                RemoveBooks(db, libProducts, profileId)
+            }
+        } finally {
+            lock BookCache {
+                for profile in invalidated {
+                    BookCache.Remove(profile)
+                }
+            }
         }
     }
 
@@ -763,75 +761,122 @@ internal class BookLibrary : IBookLibrary {
         if resync {
             return dt
         }
-        using let dbContext = BookDbContextLazyLoad(DbDir)
-        let latest = dbContext
-            .Books
-            .Where(
-                (b Book) -> b.PurchaseDate != nil &&
-                    b.Conversion!!.AccountId == profileId.AccountId &&
-                    b.Conversion!!.Region == profileId.Region
-            )
-            .Select((b Book) -> b.PurchaseDate.Value)
-            .OrderBy((b DateTime) -> b)
-            .LastOrDefault()
-        if latest != default(DateTime) {
-            dt = latest + TimeSpan.FromMilliseconds(1)
+        using let db = SqliteBookStore(DbDir)
+        using let tx = db.Begin(deferred: true)
+        let ownedIds = HashSet[int32](
+            db.Conversions.ReadAll(tx)
+                .Where(
+                    (c Conversion) -> c.BookId != nil &&
+                        c.AccountId == profileId.AccountId &&
+                        c.Region == profileId.Region
+                )
+                .Select((c Conversion) -> c.BookId.Value)
+        )
+        let latest = db.Books.ReadAll(tx)
+            .Where((b Book) -> b.PurchaseDate != nil && ownedIds.Contains(b.Id))
+            .Select((b Book) -> b.PurchaseDate)
+            .Max()
+        tx.Commit()
+        if latest != nil && latest.Value != default(DateTime) {
+            dt = latest.Value + TimeSpan.FromMilliseconds(1)
         }
         return dt
     }
 
     private func CleanupDuplicateAuthors() {
-        using let dbContext = BookDbContextLazyLoad(DbDir)
-        let authors = dbContext.Authors
-        let duplicates = authors
-            .ToList()
+        using let db = SqliteBookStore(DbDir)
+        using let tx = db.Begin()
+        let duplicates = db.Authors.ReadAll(tx)
             .GroupBy((x Oahu.BooksDatabase.Author) -> x.Name!!)
             .Where((g IGrouping[string, Oahu.BooksDatabase.Author]) -> g.Count() > 1)
             .ToList()
+        if duplicates.Count == 0 {
+            return
+        }
+        let authorBooks = db.AuthorBook.ReadAll(tx).ToLookup((link AuthorBook) -> link.AuthorsId)
         const PseudoKeyLength = 7
+        var merged = false
         for d in duplicates {
             let asinAuthor Oahu.BooksDatabase.Author? = d.FirstOrDefault(
-                (d Oahu.BooksDatabase.Author) -> d.Asin!!.Length > PseudoKeyLength
+                (d Oahu.BooksDatabase.Author) -> (d.Asin?.Length ?? 0) > PseudoKeyLength
             )
             if asinAuthor == nil {
                 continue
             }
+            let canonicalBooks = HashSet[int32](authorBooks[asinAuthor.Id].Select((link AuthorBook) -> link.BooksId))
             for author in d {
                 if author == asinAuthor {
                     continue
                 }
-                for book in author.Books!! {
-                    book.Authors!!.Remove(author)
-                    book.Authors!!.Add(asinAuthor)
+                for link in authorBooks[author.Id] {
+                    if canonicalBooks.Add(link.BooksId) {
+                        db.AuthorBook.Insert(AuthorBook(asinAuthor.Id, link.BooksId), tx)
+                    }
+                    db.AuthorBook.Delete(link, tx)
                 }
-                authors.Remove(author)
+                db.Authors.Delete(author, tx)
+                merged = true
             }
         }
-        dbContext.SaveChanges()
+        tx.Commit()
+        if merged {
+            lock BookCache {
+                BookCache.Clear()
+            }
+        }
     }
 
     private func AddPageBooks(
-        dbContext BookDbContextLazyLoad,
-        bcl BookCompositeLists,
+        db SqliteBookStore,
         products IEnumerable[Product],
         profileId ProfileId,
-        resync bool
+        resync bool,
+        invalidated HashSet[ProfileId]
     ) {
         try {
             using let logGuard = LogGuard(3, this, () -> "#items=${products.Count()}")
+            using let tx = db.Begin()
+            let snapshot = db.Load(tx, includeChapters: false)
+            let bcl = BookCompositeLists(
+                snapshot.Books.Where((b Book) -> b.Asin != nil).ToDictionary((b Book) -> b.Asin!!),
+                HashSet[int32](snapshot.Accounts.Select((a Account) -> a.Id)),
+                snapshot.Series.ToList(),
+                snapshot.Authors.ToList(),
+                snapshot.Narrators.ToList(),
+                snapshot.Genres.ToList(),
+                snapshot.Ladders.ToList(),
+                snapshot.Rungs.ToList(),
+                snapshot.Codecs.ToList(),
+                snapshot.PseudoAsins.ToList()
+            )
             for product in products {
                 try {
-                    if Readd(bcl, product, profileId, resync) {
+                    if product.Asin != nil && bcl.Books.TryGetValue(product.Asin, out var existing) {
+                        let previous = Readd(db, tx, bcl.AccountIds, existing, profileId, resync)
+                        if previous != nil {
+                            invalidated.Add(previous)
+                        }
                         continue
                     }
-                    let book = AddBook(dbContext, product)
-                    AddComponents(book, bcl.Components, product.Relationships)
-                    AddConversions(book, bcl.Conversions, profileId)
-                    AddSeries(book, bcl.Series, bcl.SeriesBooks, product.Relationships)
-                    AddPersons(dbContext, book, bcl.Authors, product.Authors, (b Book) -> b.Authors!!)
-                    AddPersons(dbContext, book, bcl.Narrators, product.Narrators, (b Book) -> b.Narrators!!)
-                    AddGenres(book, bcl.Genres, bcl.Ladders, bcl.Rungs, product.CategoryLadders)
-                    AddCodecs(book, bcl.Codecs, product.AvailableCodecs)
+                    let book = AddBook(db, tx, product)
+                    AddComponents(db, tx, book, product.Relationships)
+                    AddConversions(db, tx, book, profileId)
+                    AddSeries(db, tx, book, bcl.Series, product.Relationships)
+                    AddPersons(
+                        db, tx, book, bcl.PseudoAsins, EPseudoAsinId.Author,
+                        db.Authors, bcl.Authors, product.Authors, book.Authors!!,
+                        (a Oahu.BooksDatabase.Author) -> { db.AuthorBook.Insert(AuthorBook(a.Id, book.Id), tx) }
+                    )
+                    AddPersons(
+                        db, tx, book, bcl.PseudoAsins, EPseudoAsinId.Narrator,
+                        db.Narrators, bcl.Narrators, product.Narrators, book.Narrators!!,
+                        (n Oahu.BooksDatabase.Narrator) -> { db.BookNarrator.Insert(BookNarrator(book.Id, n.Id), tx) }
+                    )
+                    AddGenres(db, tx, book, bcl.Genres, bcl.Ladders, bcl.Rungs, product.CategoryLadders)
+                    AddCodecs(db, tx, book, bcl.Codecs, product.AvailableCodecs)
+                    if book.Asin != nil {
+                        bcl.Books.Add(book.Asin!!, book)
+                    }
                     Log(3, this, () -> "added: $book")
                 } catch (exc Exception) {
                     Log(
@@ -845,8 +890,8 @@ internal class BookLibrary : IBookLibrary {
                     rethrow
                 }
             }
-            dbContext.SaveChanges()
-        } catch (exc DbUpdateException) {
+            tx.Commit()
+        } catch (exc SqliteException) {
             Log(1, this, () -> exc.ToString())
             rethrow
         } catch (exc Exception) {
@@ -855,110 +900,110 @@ internal class BookLibrary : IBookLibrary {
         }
     }
 
-    private func Readd(bcl BookCompositeLists, product Product, profileId ProfileId, resync bool) bool {
-        if bcl.BookAsins.Contains(product.Asin) {
-            let bk Book? = bcl
-                .Conversions
-                .FirstOrDefault((conv Conversion) -> string.Equals(conv.Book?.Asin, product.Asin))
-                ?.Book
-            AdoptOrphanedBook(bcl, bk, profileId)
-            if !resync {
-                return true
-            }
-            if !(bk?.Deleted ?? false) {
-                return true
-            }
-            bk!!.Deleted = false
-            bk!!.Conversion!!.AccountId = profileId.AccountId
-            bk!!.Conversion!!.Region = profileId.Region
-            if bk!!.Conversion!!.State < EConversionState.LocalLocked {
-                UpdateState(bk!!.Conversion, EConversionState.Remote)
-            }
-            for comp in bk!!.Components!! {
-                if comp.Conversion!!.State < EConversionState.LocalLocked {
-                    UpdateState(comp.Conversion, EConversionState.Remote)
-                }
-                comp.Conversion!!.AccountId = profileId.AccountId
-                comp.Conversion!!.Region = profileId.Region
-            }
-            Log(3, this, () -> "readded: $bk")
-            return true
-        } else {
-            return false
+    private func Readd(
+        db SqliteBookStore,
+        tx SqliteTransaction,
+        accountIds HashSet[int32],
+        book Book,
+        profileId ProfileId,
+        resync bool
+    ) ProfileId? {
+        let conversion = book.Conversion
+        if conversion == nil {
+            return nil
         }
+        let restore = resync && (book.Deleted ?? false)
+        // Account deletion leaves conversions behind. A title in the current profile's
+        // library may be adopted if its old account no longer exists.
+        let adopt = (conversion.AccountId != profileId.AccountId || conversion.Region != profileId.Region) &&
+            !accountIds.Contains(conversion.AccountId)
+        if adopt {
+            Log(3, this, () -> "adopted from orphaned account ${conversion.AccountId}: $book")
+        }
+        if !restore && !adopt {
+            return nil
+        }
+        let previous = ProfileId(conversion.AccountId, conversion.Region)
+        let state EConversionState? = if restore { EConversionState.Remote } else { nil }
+        UpdateSyncConversion(db, tx, conversion, profileId, state)
+        for comp in book.Components!! {
+            UpdateSyncConversion(db, tx, comp.Conversion, profileId, state)
+        }
+        if restore {
+            book.Deleted = false
+            db.Books.Update(book, tx, "Deleted")
+            Log(3, this, () -> "readded: $book")
+        }
+        return previous
     }
 
-    /// Re-binds a locally known book to the profile currently syncing, but only when the account
-    /// it is bound to no longer exists.
-    /// @remarks Books and conversions reference (cref:Account) rows by id without a foreign key.
-    /// Removing a profile drops the account row and leaves its conversions pointing at an id that
-    /// is gone; registering the same Audible account again allocates a new id, so the whole local
-    /// library becomes invisible. The product being processed here was returned by the current
-    /// profile's library, so adopting orphaned content is safe. Content owned by another account
-    /// that is still registered is left untouched.
-    private func AdoptOrphanedBook(bcl BookCompositeLists, book Book?, profileId ProfileId) {
-        let conversion Conversion? = book?.Conversion
+    private func UpdateSyncConversion(
+        db SqliteBookStore,
+        tx SqliteTransaction,
+        conversion Conversion?,
+        profileId ProfileId?,
+        state EConversionState?
+    ) {
         if conversion == nil {
             return
         }
-        if conversion.AccountId == profileId.AccountId && conversion.Region == profileId.Region {
-            return
-        }
-        if bcl.KnownAccountIds.Contains(conversion.AccountId) {
-            return
-        }
-        Log(3, this, () -> "adopted from orphaned account ${conversion.AccountId}: $book")
-        conversion.AccountId = profileId.AccountId
-        conversion.Region = profileId.Region
-        for comp in book!!.Components!! {
-            if comp.Conversion == nil {
-                continue
+        let columns = List[string]()
+        if profileId != nil {
+            if conversion.AccountId != profileId.AccountId {
+                conversion.AccountId = profileId.AccountId
+                columns.Add("AccountId")
             }
-            comp.Conversion!!.AccountId = profileId.AccountId
-            comp.Conversion!!.Region = profileId.Region
+            if conversion.Region != profileId.Region {
+                conversion.Region = profileId.Region
+                columns.Add("Region")
+            }
+        }
+        if state != nil && conversion.State < EConversionState.LocalLocked {
+            UpdateState(conversion, state.Value)
+            columns.Add("State")
+            columns.Add("LastUpdate")
+        }
+        if columns.Count > 0 {
+            db.Conversions.Update(conversion, tx, columns.ToArray())
         }
     }
 
     private func RemoveBooks(
-        dbContext BookDbContextLazyLoad,
-        bcl BookCompositeLists,
+        db SqliteBookStore,
         products IEnumerable[Product],
         profileId ProfileId
     ) {
         try {
             using let logGuard = LogGuard(3, this, () -> "#items=${products.Count()}")
-            let currentAsins = products.Select((p Product) -> p.Asin).ToList()
-            let removeAsins = bcl.BookAsins.Except(currentAsins).ToList()
-            if !removeAsins.Any() {
+            using let tx = db.Begin()
+            let currentAsins = HashSet[string](products.Select((p Product) -> p.Asin))
+            let removed = db.Load(tx, includeChapters: false).Books
+                .Where((b Book) -> b.Asin != nil && !currentAsins.Contains(b.Asin!!))
+                .ToList()
+            if removed.Count == 0 {
                 return
             }
-            Log(3, this, () -> "# to be removed=${removeAsins.Count} (not yet filtered by profile)")
+            Log(3, this, () -> "# to be removed=${removed.Count} (not yet filtered by profile)")
             var nRemoved = 0
-            for asin in removeAsins {
-                let book Book? = bcl
-                    .Conversions
-                    .FirstOrDefault((conv Conversion) -> string.Equals(conv.Book?.Asin, asin))
-                    ?.Book
-                if book == nil {
+            for book in removed {
+                let conversion = book.Conversion
+                if conversion == nil {
                     continue
                 }
-                if book.Conversion!!.AccountId != profileId.AccountId || book.Conversion!!.Region != profileId.Region {
-                    Log(3, this, () -> "different profile, ignored: $asin")
+                if conversion.AccountId != profileId.AccountId || conversion.Region != profileId.Region {
+                    Log(3, this, () -> "different profile, ignored: ${book.Asin}")
                     continue
                 }
                 book.Deleted = true
-                if book.Conversion!!.State < EConversionState.LocalLocked {
-                    UpdateState(book.Conversion, EConversionState.Unknown)
-                }
+                db.Books.Update(book, tx, "Deleted")
+                UpdateSyncConversion(db, tx, conversion, nil, EConversionState.Unknown)
                 for comp in book.Components!! {
-                    if comp.Conversion!!.State < EConversionState.LocalLocked {
-                        UpdateState(comp.Conversion, EConversionState.Unknown)
-                    }
+                    UpdateSyncConversion(db, tx, comp.Conversion, nil, EConversionState.Unknown)
                 }
                 Log(3, this, () -> "marked as removed: $book")
                 nRemoved++
             }
-            dbContext.SaveChanges()
+            tx.Commit()
             Log(3, this, () -> "# actually marked as removed=$nRemoved")
         } catch (exc Exception) {
             Log(1, this, () -> exc.Summary())
@@ -993,16 +1038,6 @@ internal class BookLibrary : IBookLibrary {
             dest.Add(Oahu.BooksDatabase.Chapter(ch))
             accu?.Add(ChapterExtract(ch.Title!!, ch.LengthMs))
             GetChaptersFlattened(ch.Chapters, dest, accuChapters, level)
-        }
-    }
-
-    private func GetChapters(dbContext BookDbContext, chapters ICollection[Oahu.BooksDatabase.Chapter]) {
-        if chapters.IsNullOrEmpty() {
-            return
-        }
-        for ch in chapters {
-            dbContext.Entry(ch).Collection((ci Oahu.BooksDatabase.Chapter) -> ci.Chapters).Load()
-            GetChapters(dbContext, ch.Chapters!!)
         }
     }
 
@@ -1056,41 +1091,44 @@ internal class BookLibrary : IBookLibrary {
                 .Any((e string) -> BookLibrary.Extensions.Contains(e))
         }
 
-        private func AddChapters(dbContext BookDbContext, license ContentLicense?, conversion Conversion) {
+        private func AddChapters(dbContext SqliteBookStore, tx SqliteTransaction, license ContentLicense?, conversion Conversion) {
             let source Oahu.Audible.Json.ChapterInfo? = license?.ContentMetadata?.ChapterInfo
             if source == nil {
                 return
             }
             let product = conversion.BookCommon!!
             let chapterInfo = Oahu.BooksDatabase.ChapterInfo()
-            dbContext.ChapterInfos.Add(chapterInfo)
             if product is Book book {
-                dbContext.Entry(book).Reference((b Book) -> b.ChapterInfo).Load()
-                if book.ChapterInfo != nil {
-                    dbContext.Remove(book.ChapterInfo!!)
+                let old = dbContext.ReadChapterInfo(book.Id, nil, tx)
+                if old != nil {
+                    dbContext.ChapterInfos.Delete(old, tx)
                 }
+                chapterInfo.Book = book
                 book.ChapterInfo = chapterInfo
             } else if product is Component comp {
-                dbContext.Entry(comp).Reference((b Component) -> b.ChapterInfo).Load()
-                if comp.ChapterInfo != nil {
-                    dbContext.Remove(comp.ChapterInfo!!)
+                let old = dbContext.ReadChapterInfo(nil, comp.Id, tx)
+                if old != nil {
+                    dbContext.ChapterInfos.Delete(old, tx)
                 }
+                chapterInfo.Component = comp
                 comp.ChapterInfo = chapterInfo
             }
             chapterInfo.BrandIntroDurationMs = source.BrandIntroDurationMs ?? 0
             chapterInfo.BrandOutroDurationMs = source.BrandOutroDurationMs ?? 0
             chapterInfo.IsAccurate = source.IsAccurate
             chapterInfo.RuntimeLengthMs = source.RuntimeLengthMs ?? 0
+            dbContext.ChapterInfos.Insert(chapterInfo, tx)
             if source.Chapters.IsNullOrEmpty() {
                 return
             }
             for ch in source.Chapters {
                 let chapter = Oahu.BooksDatabase.Chapter()
-                dbContext.Chapters.Add(chapter)
                 chapterInfo.Chapters!!.Add(chapter)
+                chapter.ChapterInfo = chapterInfo
                 SetChapter(ch, chapter)
+                dbContext.Chapters.Insert(chapter, tx)
                 if !ch.Chapters.IsNullOrEmpty() {
-                    AddChapters(dbContext, ch, chapter)
+                    AddChapters(dbContext, tx, ch, chapter)
                 }
             }
         }
@@ -1151,22 +1189,24 @@ internal class BookLibrary : IBookLibrary {
         }
 
         private func AddChapters(
-            dbContext BookDbContext,
+            dbContext SqliteBookStore,
+            tx SqliteTransaction,
             source Oahu.Audible.Json.Chapter?,
             parent Oahu.BooksDatabase.Chapter
         ) {
             for ch in source!!.Chapters {
                 let chapter = Oahu.BooksDatabase.Chapter()
-                dbContext.Chapters.Add(chapter)
                 parent.Chapters!!.Add(chapter)
+                chapter.ParentChapter = parent
                 SetChapter(ch, chapter)
+                dbContext.Chapters.Insert(chapter, tx)
                 if !ch.Chapters.IsNullOrEmpty() {
-                    AddChapters(dbContext, ch, chapter)
+                    AddChapters(dbContext, tx, ch, chapter)
                 }
             }
         }
 
-        private func AddBook(dbContext BookDbContextLazyLoad, product Product) Book {
+        private func AddBook(db SqliteBookStore, tx SqliteTransaction, product Product) Book {
             let book = Book{
                 Asin: product.Asin,
                 Title: product.Title,
@@ -1195,13 +1235,14 @@ internal class BookLibrary : IBookLibrary {
             if !product.FormatType.IsNullOrEmpty() {
                 book.Unabridged = product.FormatType == "unabridged"
             }
-            dbContext.Books.Add(book)
+            db.Books.Insert(book, tx)
             return book
         }
 
         private func AddComponents(
+            db SqliteBookStore,
+            tx SqliteTransaction,
             book Book,
-            components ICollection[Component],
             itmRelations IEnumerable[Relationship]?
         ) {
             let relations List[Relationship]? = itmRelations?.Where(
@@ -1218,17 +1259,19 @@ internal class BookLibrary : IBookLibrary {
                     Title: rel.Title,
                     Sku: rel.Sku,
                     SkuLite: rel.SkuLite,
-                    PartNumber: partNum
+                    PartNumber: partNum,
+                    Book: book
                 }
-                components.Add(component)
+                db.Components.Insert(component, tx)
                 book.Components!!.Add(component)
             }
         }
 
         private func AddSeries(
+            db SqliteBookStore,
+            tx SqliteTransaction,
             book Book,
             series ICollection[Oahu.BooksDatabase.Series],
-            seriesBooks ICollection[SeriesBook],
             itmRelations IEnumerable[Relationship]?
         ) {
             if itmRelations == nil {
@@ -1251,6 +1294,7 @@ internal class BookLibrary : IBookLibrary {
                         Sku: itmSerie.Sku,
                         SkuLite: itmSerie.SkuLite
                     }
+                    db.Series.Insert(serie, tx)
                     series.Add(serie)
                 }
                 let seriesBook = SeriesBook{Book: book, Series: serie, Sequence: itmSerie.Sequence}
@@ -1276,42 +1320,72 @@ internal class BookLibrary : IBookLibrary {
                         }
                     }
                 }
-                seriesBooks.Add(seriesBook)
+                db.SeriesBooks.Insert(seriesBook, tx)
                 book.Series!!.Add(seriesBook)
             }
         }
 
         private func AddPersons[TPerson Oahu.BooksDatabase.IPerson class init()](
-            dbContext BookDbContextLazyLoad,
+            db SqliteBookStore,
+            tx SqliteTransaction,
             book Book,
+            pseudoAsins ICollection[PseudoAsin],
+            pseudoId EPseudoAsinId,
+            table SqliteTable[TPerson],
             persons ICollection[TPerson],
             itmPersons IEnumerable[Oahu.Audible.Json.IPerson]?,
-            getBookPersons(Book) -> ICollection[TPerson]
+            bookPersons ICollection[TPerson],
+            insertJoin(TPerson) -> void
         ) {
             if itmPersons == nil {
                 return
             }
             for itmPerson in itmPersons {
                 var person TPerson? = nil
-                if itmPerson.Asin == nil {
+                var asin = itmPerson.Asin
+                if asin == nil {
                     person = persons.FirstOrDefault((a TPerson) -> a.Name == itmPerson.Name)
                     if person == nil {
-                        itmPerson.Asin = dbContext.GetNextPseudoAsin(typeof(TPerson))
+                        asin = NextPseudoAsin(db, tx, pseudoAsins, pseudoId)
                     }
                 }
                 if person == nil {
-                    person = persons.FirstOrDefault((a TPerson) -> a.Asin == itmPerson.Asin)
+                    person = persons.FirstOrDefault((a TPerson) -> a.Asin == asin)
                 }
                 if person == nil {
-                    person = TPerson{Asin: itmPerson.Asin!!, Name: itmPerson.Name}
+                    person = TPerson{Asin: asin, Name: itmPerson.Name}
+                    table.Insert(person, tx)
                     persons.Add(person)
                 }
-                person.Books!!.Add(book)
-                getBookPersons(book).Add(person)
+                if !bookPersons.Contains(person) {
+                    insertJoin(person)
+                    person.Books!!.Add(book)
+                    bookPersons.Add(person)
+                }
             }
         }
 
+        private func NextPseudoAsin(
+            db SqliteBookStore,
+            tx SqliteTransaction,
+            pseudoAsins ICollection[PseudoAsin],
+            id EPseudoAsinId
+        ) string {
+            var counter PseudoAsin? = pseudoAsins.FirstOrDefault((p PseudoAsin) -> p.Id == id)
+            if counter == nil {
+                counter = PseudoAsin{Id: id, LatestId: 1}
+                db.PseudoAsins.Insert(counter, tx)
+                pseudoAsins.Add(counter)
+            } else {
+                counter.LatestId++
+                db.PseudoAsins.Update(counter, tx, "LatestId")
+            }
+            return counter.LatestId.ToString("D7")
+        }
+
         private func AddGenres(
+            db SqliteBookStore,
+            tx SqliteTransaction,
             book Book,
             genres ICollection[Genre],
             ladders ICollection[Oahu.BooksDatabase.Ladder],
@@ -1352,12 +1426,17 @@ internal class BookLibrary : IBookLibrary {
                     var genre Genre? = genres.FirstOrDefault((g Genre) -> g.ExternalId == id)
                     if genre == nil {
                         genre = Genre{ExternalId: id, Name: itmLadder.Name}
+                        db.Genres.Insert(genre, tx)
                         genres.Add(genre)
                     }
-                    book.Genres!!.Add(genre)
+                    if !book.Genres!!.Contains(genre) {
+                        db.BookGenre.Insert(BookGenre(book.Id, genre.Id), tx)
+                        book.Genres!!.Add(genre)
+                    }
                     var rung Rung? = rungs.FirstOrDefault((r Rung) -> r.OrderIdx == idx && r.Genre == genre)
                     if rung == nil {
-                        rung = Rung{OrderIdx: idx, Genre: genre}
+                        rung = Rung{OrderIdx: idx, Genre: genre, GenreId: genre.Id}
+                        db.Rungs.Insert(rung, tx)
                         rungs.Add(rung)
                     }
                     ladder!!.Rungs!!.Add(rung)
@@ -1366,15 +1445,24 @@ internal class BookLibrary : IBookLibrary {
                     (l Oahu.BooksDatabase.Ladder) -> Equals(l, ladder)
                 )
                 if existingLadder == nil {
+                    db.Ladders.Insert(ladder!!, tx)
+                    for rung in ladder!!.Rungs!! {
+                        db.LadderRung.Insert(LadderRung(ladder!!.Id, rung.OrderIdx, rung.GenreId), tx)
+                    }
                     ladders.Add(ladder!!)
                 } else {
                     ladder = existingLadder
                 }
-                book.Ladders!!.Add(ladder!!)
+                if !book.Ladders!!.Contains(ladder!!) {
+                    db.BookLadder.Insert(BookLadder(book.Id, ladder!!.Id), tx)
+                    book.Ladders!!.Add(ladder!!)
+                }
             }
         }
 
         private func AddCodecs(
+            db SqliteBookStore,
+            tx SqliteTransaction,
             book Book,
             codecList ICollection[Oahu.BooksDatabase.Codec],
             itmCodecs IEnumerable[Oahu.Audible.Json.Codec]?
@@ -1392,21 +1480,21 @@ internal class BookLibrary : IBookLibrary {
                 )
                 if codec == nil {
                     codec = Oahu.BooksDatabase.Codec{Name: codecName}
+                    db.Codecs.Insert(codec, tx)
                     codecList.Add(codec)
                 }
-                book.Codecs!!.Add(codec)
+                if !book.Codecs!!.Contains(codec) {
+                    db.BookCodec.Insert(BookCodec(book.Id, codec.Id), tx)
+                    book.Codecs!!.Add(codec)
+                }
             }
         }
 
-        private func AddConversions(book Book, conversions ICollection[Conversion], profileId ProfileId) {
-            // default
-            {
-                let conversion = Conversion{AccountId: profileId.AccountId, Region: profileId.Region}
-                UpdateState(conversion, EConversionState.Remote)
-                book.Conversion = conversion
-                conversions.Add(conversion)
-            }
-            // components
+        private func AddConversions(db SqliteBookStore, tx SqliteTransaction, book Book, profileId ProfileId) {
+            let bookConversion = Conversion{AccountId: profileId.AccountId, Region: profileId.Region, Book: book}
+            UpdateState(bookConversion, EConversionState.Remote)
+            book.Conversion = bookConversion
+            db.Conversions.Insert(bookConversion, tx)
             for component in book.Components!! {
                 if component.Conversion != nil {
                     continue
@@ -1414,10 +1502,11 @@ internal class BookLibrary : IBookLibrary {
                 let conversion = Conversion{
                     State: EConversionState.Remote,
                     AccountId: profileId.AccountId,
-                    Region: profileId.Region
+                    Region: profileId.Region,
+                    Component: component
                 }
                 component.Conversion = conversion
-                conversions.Add(conversion)
+                db.Conversions.Insert(conversion, tx)
             }
         }
     }

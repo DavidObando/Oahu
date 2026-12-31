@@ -48,7 +48,12 @@ class CoreRegressionTests : IDisposable {
 
     func Dispose() {
         http.Dispose()
-        using let connection = Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + Path.Combine(directory, "audiobooks.db"))
+        let options = Microsoft.Data.Sqlite.SqliteConnectionStringBuilder{
+            DataSource: LibraryDatabase.PathFor(directory),
+            Mode: Microsoft.Data.Sqlite.SqliteOpenMode.ReadWrite,
+            ForeignKeys: true
+        }
+        using let connection = Microsoft.Data.Sqlite.SqliteConnection(options.ToString())
         Microsoft.Data.Sqlite.SqliteConnection.ClearPool(connection)
         Directory.Delete(directory, recursive: true)
     }
@@ -161,13 +166,42 @@ class CoreRegressionTests : IDisposable {
     func Missing_Chapter_Relationship_Is_An_Empty_Result_Not_An_Exception() {
         let book = Book{Asin: "missing-chapters", Title: "Missing chapters"}
         {
-            using let database = BookDbContext(directory)
-            database.Database.EnsureCreated()
-            database.Books.Add(book)
-            database.SaveChanges()
+            SqliteSchema.Initialize(LibraryDatabase.PathFor(directory))
+            using let database = SqliteBookStore(directory)
+            using let tx = database.Begin()
+            database.Books.Insert(book, tx)
+            tx.Commit()
         }
         Invoke(library, "GetChapters", []object{book})
         Assert.Null(book.ChapterInfo)
+    }
+
+    @Fact
+    func GetChapters_Loads_An_Ordered_Tree_On_The_Caller_Book() {
+        let book = Book{Asin: "nested-chapters", Title: "Nested chapters"}
+        SqliteSchema.Initialize(LibraryDatabase.PathFor(directory))
+        {
+            using let database = SqliteBookStore(directory)
+            using let tx = database.Begin()
+            database.Books.Insert(book, tx)
+            let info = Oahu.BooksDatabase.ChapterInfo{Book: book}
+            database.ChapterInfos.Insert(info, tx)
+            database.Chapters.Insert(Oahu.BooksDatabase.Chapter{ChapterInfo: info, Title: "End", StartOffsetMs: 2000}, tx)
+            let start = Oahu.BooksDatabase.Chapter{ChapterInfo: info, Title: "Start"}
+            database.Chapters.Insert(start, tx)
+            database.Chapters.Insert(Oahu.BooksDatabase.Chapter{ParentChapter: start, Title: "Nested", StartOffsetMs: 500}, tx)
+            tx.Commit()
+        }
+
+        Invoke(library, "GetChapters", []object{book})
+
+        let chapters = book.ChapterInfo!!.Chapters!!.ToArray()
+        Assert.Same(book, book.ChapterInfo!!.Book)
+        Assert.Equal("Start", chapters[0].Title)
+        Assert.Equal("End", chapters[1].Title)
+        let child = Assert.Single(chapters[0].Chapters!!)
+        Assert.Equal("Nested", child.Title)
+        Assert.Same(chapters[0], child.ParentChapter)
     }
 
     @Fact
@@ -181,10 +215,13 @@ class CoreRegressionTests : IDisposable {
             }
         }
         {
-            using let database = BookDbContext(directory)
-            database.Database.EnsureCreated()
-            database.Books.Add(book)
-            database.SaveChanges()
+            SqliteSchema.Initialize(LibraryDatabase.PathFor(directory))
+            using let database = SqliteBookStore(directory)
+            using let tx = database.Begin()
+            database.Books.Insert(book, tx)
+            book.Conversion!!.Book = book
+            database.Conversions.Insert(book.Conversion!!, tx)
+            tx.Commit()
         }
         let prompt = FilePrompt()
         let reported = System.Collections.Generic.List[EConversionState]()
@@ -205,8 +242,8 @@ class CoreRegressionTests : IDisposable {
         Invoke(library, "CheckUpdateFilesAndState", args)
         Assert.Equal(3, prompt.Calls)
         Assert.Equal([]EConversionState{EConversionState.Remote}, reported.ToArray())
-        using let verify = BookDbContext(directory)
-        Assert.Equal(EConversionState.Remote, verify.Conversions.Single().State)
+        using let verify = SqliteBookStore(directory)
+        Assert.Equal(EConversionState.Remote, verify.Load().Conversions.Single().State)
     }
 
     /// One book's decryption and another's download save at the same time, and
@@ -216,16 +253,21 @@ class CoreRegressionTests : IDisposable {
         const Count = 8
         const Rounds = 15
         {
-            using let db = BookDbContextLazyLoad(directory)
-            db.Database.EnsureCreated()
+            SqliteSchema.Initialize(LibraryDatabase.PathFor(directory))
+            using let db = SqliteBookStore(directory)
+            using let tx = db.Begin()
             let author = Author{Name: "Shared Author", Asin: "SHARED0001"}
+            db.Authors.Insert(author, tx)
             for i in 0 ... Count {
                 let book = Book{Asin: "book" + i.ToString(), Title: "Book " + i.ToString()}
                 book.Authors!!.Add(author)
                 book.Conversion = Conversion{AccountId: 1, Region: ERegion.Us, DownloadFileName: "f"}
-                db.Books.Add(book)
+                db.Books.Insert(book, tx)
+                book.Conversion!!.Book = book
+                db.Conversions.Insert(book.Conversion!!, tx)
+                db.AuthorBook.Insert(AuthorBook(author.Id, book.Id), tx)
             }
-            db.SaveChanges()
+            tx.Commit()
         }
         let profileId = Activator.CreateInstance(
             typeof(AudibleClient).Assembly.GetType("Oahu.Core.ProfileId", true)!!,
@@ -243,8 +285,8 @@ class CoreRegressionTests : IDisposable {
             }))
         }
         await Task.WhenAll(saves)
-        using let check = BookDbContext(directory)
-        for saved in check.Conversions.ToList() {
+        using let check = SqliteBookStore(directory)
+        for saved in check.Load().Conversions {
             Assert.Equal("f".PadRight(Rounds + 1, 'x'), saved.DownloadFileName)
             Assert.Equal(EConversionState.LocalUnlocked, saved.State)
         }
