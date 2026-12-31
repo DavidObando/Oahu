@@ -2,26 +2,19 @@ package Oahu.Audible.Json
 
 import Oahu.Aux
 import Oahu.Aux.Extensions
+import Oahu.Core
 import System
 import System.Text.Json
 
 open class Serialization[T] {
     func Serialize() string {
-        return JsonSerializer.Serialize(this, typeof(T), Options)
+        return JsonSerializer.Serialize(this, CoreJsonContext.Options.GetTypeInfo(typeof(T)))
     }
 
     shared {
-        private let _options JsonSerializerOptions = Oahu.Aux.Extensions.JsonExtensions.Options
-
-        private prop Options JsonSerializerOptions {
-            get {
-                return _options
-            }
-        }
-
         func Deserialize(json string?) T {
             try {
-                return JsonSerializer.Deserialize[T](json!!, Options)
+                return JsonSerializer.Deserialize(json!!, CoreJsonContext.TypeInfo[T]())
             } catch (exc Exception) {
                 Logging.Log(1, typeof(Serialization[T]), () -> exc.Summary())
                 return default(T)

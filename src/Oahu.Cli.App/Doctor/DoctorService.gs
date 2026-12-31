@@ -199,7 +199,7 @@ class DoctorService : IDoctorService {
                 // command's entry point (so doctor sees the GUI-shared paths). We
                 // intentionally do NOT call it from here so unit tests can run
                 // CheckUserSettings without mutating process-wide ApplEnv state.
-                let settings = SettingsManager.GetUserSettings[OahuUserSettings]()
+                let settings = SettingsManager.GetUserSettings(CliSettingsJsonContext.UserSettingsInfo)!!
                 let dl = settings.DownloadSettings
                 let problems = List[string]()
                 if string.IsNullOrWhiteSpace(dl.DownloadDirectory) {

@@ -84,7 +84,7 @@ class CoreEnvironment {
                     // path is called from the CLI main thread (no sync context) or
                     // from tests on the thread pool, never from a UI dispatcher.
                     LibraryDatabase.StartupAsync().GetAwaiter().GetResult()
-                    settings = SettingsManager.GetUserSettings[OahuUserSettings]()
+                    settings = SettingsManager.GetUserSettings(CliSettingsJsonContext.UserSettingsInfo)
                     // dbDir = null => AudibleClient/BookLibrary use
                     // ApplEnv.LocalApplDirectory derivatives (now routed to the
                     // shared "Oahu" root via the OverrideApplName above).

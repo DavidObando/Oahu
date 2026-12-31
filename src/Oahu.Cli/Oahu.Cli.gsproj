@@ -10,6 +10,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RollForward>LatestMajor</RollForward>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- Native AOT on publish (one native binary per RID); dotnet pack still produces the framework-dependent tool. -->
+    <PublishAot>true</PublishAot>
 
     <!-- Packaging as a dotnet tool. Self-contained binaries are produced via dotnet publish per RID. -->
     <PackAsTool>true</PackAsTool>

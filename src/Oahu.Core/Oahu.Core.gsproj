@@ -7,6 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Oahu.Cli.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../Oahu.Decrypt/Oahu.Decrypt.gsproj" />
     <ProjectReference Include="../Oahu.Foundation/Oahu.Foundation.gsproj" />
     <ProjectReference Include="../Oahu.Data/Oahu.Data.gsproj" />

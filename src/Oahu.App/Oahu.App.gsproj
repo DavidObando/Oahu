@@ -9,6 +9,7 @@
     <ApplicationIcon>Resources\audio.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <PublishAot>true</PublishAot>
   </PropertyGroup>
 
   <ItemGroup>

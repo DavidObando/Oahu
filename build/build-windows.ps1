@@ -3,9 +3,11 @@
     Build script for Oahu on Windows.
 
 .DESCRIPTION
-    Publishes the Oahu desktop app (Goo, src/Oahu.App) and oahu-cli as a
-    self-contained deployment for Windows and optionally creates an Inno
-    Setup installer.
+    Publishes the Oahu desktop app (Goo, src/Oahu.App) and oahu-cli as Native
+    AOT executables for Windows and optionally creates an Inno Setup installer.
+    Native AOT cannot cross-compile between architectures without the target
+    toolchain, so build win-arm64 on an ARM64 machine (or with the ARM64 MSVC
+    tools installed).
 
 .PARAMETER Configuration
     Build configuration (Release or Debug). Default: Release.
@@ -16,13 +18,6 @@
 
 .PARAMETER OutputDir
     Directory for build artifacts. Default: ./artifacts.
-
-.PARAMETER SelfContained
-    Publish as a self-contained application (bundles .NET runtime).
-    Default: $true.
-
-.PARAMETER SingleFile
-    Publish as a single-file executable. Default: $false.
 
 .PARAMETER CreateInstaller
     Run Inno Setup to create an installer after publishing. Requires
@@ -63,10 +58,6 @@ param(
     [string]$Runtime = "win-x64",
 
     [string]$OutputDir = "./artifacts",
-
-    [bool]$SelfContained = $true,
-
-    [switch]$SingleFile,
 
     [switch]$CreateInstaller,
 
@@ -148,9 +139,6 @@ $dotnetArgs = @(
     "publish", $Project,
     "--configuration", $Configuration,
     "--runtime", $Runtime,
-    "--self-contained", ($SelfContained ? "true" : "false"),
-    "-p:PublishSingleFile=$($SingleFile.IsPresent)",
-    "-p:PublishTrimmed=false",
     "--output", $PublishDir
 )
 
@@ -163,18 +151,14 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "  Published to: $PublishDir" -ForegroundColor Green
 
 # Publish oahu-cli into the same folder so it ships alongside the GUI.
-# Shared assemblies (Oahu.*, .NET runtime, etc.) are byte-identical between
-# the two publishes; per-app deps.json/runtimeconfig.json files are named
-# after the assembly so they don't collide (Oahu.* vs oahu-cli.*).
+# Both are Native AOT executables (PublishAot in their projects); they share
+# only native libraries such as libe_sqlite3, which are byte-identical.
 Write-Host "==> Publishing oahu-cli..." -ForegroundColor Yellow
 
 $cliDotnetArgs = @(
     "publish", $CliProject,
     "--configuration", $Configuration,
     "--runtime", $Runtime,
-    "--self-contained", ($SelfContained ? "true" : "false"),
-    "-p:PublishSingleFile=$($SingleFile.IsPresent)",
-    "-p:PublishTrimmed=false",
     "--output", $PublishDir
 )
 
@@ -185,6 +169,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "  oahu-cli published to: $PublishDir" -ForegroundColor Green
+
+# Drop debug symbols and doc XML: Native AOT executables don't need them.
+Get-ChildItem $PublishDir -File | Where-Object { $_.Extension -in @(".pdb", ".xml") } | Remove-Item -Force
 
 # ---------------------------------------------------------------------------
 # Code signing (published binaries)

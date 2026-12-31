@@ -42,7 +42,7 @@ class JsonOutputWriter : IOutputWriter {
             for kv in row {
                 item[kv.Key] = ToNode(kv.Value)
             }
-            array.Add(item)
+            array.Add(cast[JsonNode](item))
         }
         let obj = JsonObject(){
             ["_schemaVersion"] = SchemaVersion,

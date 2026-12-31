@@ -9,6 +9,7 @@ import System.Runtime.Versioning
 import System.Security.Cryptography
 import System.Text
 import System.Text.Json
+import System.Text.Json.Serialization.Metadata
 import System.Threading
 import System.Threading.Tasks
 import SystemObject = System.Object
@@ -85,9 +86,7 @@ class WindowsDpapiCredentialStore : ICredentialStore {
             return Dictionary[string, string](StringComparer.OrdinalIgnoreCase)
         }
         let json = ProtectedData.Unprotect(encrypted, optionalEntropy: nil, scope_: DataProtectionScope.CurrentUser)
-        let map_ Dictionary[string, string]? = JsonSerializer.Deserialize[Dictionary[string, string]](
-            Encoding.UTF8.GetString(json)
-        )
+        let map_ Dictionary[string, string]? = JsonSerializer.Deserialize(Encoding.UTF8.GetString(json), MapInfo())
         return if map_ == nil {
             Dictionary[string, string](StringComparer.OrdinalIgnoreCase)
         } else {
@@ -95,12 +94,17 @@ class WindowsDpapiCredentialStore : ICredentialStore {
         }
     }
 
+    /// Default options (as before Native AOT) with source-generated metadata.
+    private func MapInfo() JsonTypeInfo[Dictionary[string, string]] -> cast[JsonTypeInfo[Dictionary[string, string]]](
+        CliJsonContext.Default.Options.GetTypeInfo(typeof(Dictionary[string, string]))
+    )
+
     private func PersistLocked(map_ Dictionary[string, string]) {
         let dir = Path.GetDirectoryName(filePath)
         if !string.IsNullOrEmpty(dir) {
             Directory.CreateDirectory(dir)
         }
-        let json = JsonSerializer.SerializeToUtf8Bytes(map_)
+        let json = JsonSerializer.SerializeToUtf8Bytes(map_, MapInfo())
         let encrypted = ProtectedData.Protect(json, optionalEntropy: nil, scope_: DataProtectionScope.CurrentUser)
         let tmp = filePath + ".tmp"
         {

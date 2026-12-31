@@ -228,9 +228,10 @@ internal class Configuration {
     }
 
     async func ReadAsync(token string?) {
-        let config SerializableConfig? = await FileExtensions.ReadJsonFileAsync[SerializableConfig](
+        let config SerializableConfig? = await FileExtensions.ReadJsonFileAsync(
             ConfigDir,
-            this.GetType().Name
+            this.GetType().Name,
+            CoreJsonContext.TypeInfo[SerializableConfig]()
         )
         if config == nil {
             return
@@ -254,10 +255,10 @@ internal class Configuration {
         }
         Existed = true
         Directory.CreateDirectory(ConfigDir)
-        await config.WriteJsonFileAsync(ConfigDir, this.GetType().Name)
+        await config.WriteJsonFileAsync(CoreJsonContext.TypeInfo[SerializableConfig](), ConfigDir, this.GetType().Name)
     }
 
-    private class SerializableConfig {
+    internal class SerializableConfig {
         prop Profiles List[Profile]?
         prop Secure string?
     }
@@ -265,30 +266,17 @@ internal class Configuration {
     shared {
         private prop ConfigDir string -> Path.Combine(ApplEnv.LocalApplDirectory, "config")
 
-        @UnconditionalSuppressMessage(
-            "Trimming",
-            "IL2026",
-            Justification: "SerializableConfig and Profile types are preserved via TrimMode=partial."
-        )
         private func Encrypt(configuration SerializableConfig, token string?) {
             if configuration.Profiles == nil {
                 return
             }
-            let json = JsonSerializer.Serialize(
-                configuration.Profiles!!,
-                JsonSerializerOptions{TypeInfoResolver: DefaultJsonTypeInfoResolver()}
-            )
+            let json = JsonSerializer.Serialize(configuration.Profiles!!, ProfileJsonContext.ProfileList())
             let encrypted = SymmetricEncryptor.EncryptString(json, token)
             let base64 = Convert.ToBase64String(encrypted)
             configuration.Secure = base64
             configuration.Profiles = nil
         }
 
-        @UnconditionalSuppressMessage(
-            "Trimming",
-            "IL2026",
-            Justification: "SerializableConfig and Profile types are preserved via TrimMode=partial."
-        )
         private func Decrypt(configuration SerializableConfig?, token string?) {
             if configuration!!.Secure == nil || configuration!!.Secure.IsNullOrWhiteSpace() {
                 return
@@ -296,10 +284,7 @@ internal class Configuration {
             try {
                 let encrypted = Convert.FromBase64String(configuration!!.Secure!!)
                 let json = SymmetricEncryptor.DecryptToString(encrypted, token)
-                let profiles List[Profile]? = JsonSerializer.Deserialize[List[Profile]](
-                    json,
-                    JsonSerializerOptions{TypeInfoResolver: DefaultJsonTypeInfoResolver()}
-                )
+                let profiles List[Profile]? = JsonSerializer.Deserialize(json, ProfileJsonContext.ProfileList())
                 configuration!!.Profiles = profiles
                 configuration!!.Secure = nil
             } catch (Exception) { }

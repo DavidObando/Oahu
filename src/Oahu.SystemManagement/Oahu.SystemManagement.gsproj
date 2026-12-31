@@ -13,8 +13,4 @@
     <ProjectReference Include="../Oahu.Foundation/Oahu.Foundation.gsproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="System.Management" />
-  </ItemGroup>
-
 </Project>

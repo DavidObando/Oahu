@@ -7,7 +7,7 @@ class WinHardwareIdProvider : IHardwareIdProvider {
 
     func GetMotherboardId() string? -> HardwareId.GetMotherboardId()
 
-    func GetMotherboardPnpDeviceId() string? -> MotherboardInfo.PNPDeviceID
+    func GetMotherboardPnpDeviceId() string? -> HardwareId.GetMotherboardPnpDeviceId()
 
     func GetDiskId() string? -> HardwareId.GetDiskId()
 }

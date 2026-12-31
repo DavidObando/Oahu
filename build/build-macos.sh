@@ -79,10 +79,10 @@ if [[ "$RUNTIME" != "osx-arm64" ]]; then
     --configuration "$CONFIGURATION" \
     --runtime "$RUNTIME" \
     --self-contained true \
-    -p:PublishSingleFile=false \
-    -p:PublishTrimmed=false \
     --output "$OUTPUT_DIR/publish"
   chmod +x "$OUTPUT_DIR/publish/oahu-cli"
+  # Drop debug symbols (.dSYM/.pdb/.dbg) and doc XML: Native AOT binaries don't need them.
+  find "$OUTPUT_DIR/publish" -maxdepth 1 \( -name '*.dSYM' -o -name '*.pdb' -o -name '*.dbg' -o -name '*.xml' \) -exec rm -rf {} +
   if [[ -n "$CODESIGN_IDENTITY" ]]; then
     if [[ -z "$ENTITLEMENTS" ]]; then
       ENTITLEMENTS="$SCRIPT_DIR/entitlements.plist"
@@ -108,28 +108,26 @@ if [[ "$RUNTIME" != "osx-arm64" ]]; then
   exit 0
 fi
 
-# Publish self-contained
+# Publish (Native AOT, self-contained)
 echo "==> Publishing..."
 dotnet publish "$PROJECT" \
   --configuration "$CONFIGURATION" \
   --runtime "$RUNTIME" \
   --self-contained true \
-  -p:PublishSingleFile=false \
-  -p:PublishTrimmed=false \
   --output "$OUTPUT_DIR/publish"
 
 # Publish oahu-cli into the same folder so it ships alongside the GUI.
-# Shared assemblies (Oahu.*, .NET runtime, etc.) are byte-identical between
-# the two publishes; per-app deps.json/runtimeconfig.json files are named
-# after the assembly so they don't collide (Oahu.* vs oahu-cli.*).
+# Both are Native AOT executables (PublishAot in their projects); they share
+# only native libraries such as libe_sqlite3, which are byte-identical.
 echo "==> Publishing oahu-cli..."
 dotnet publish "$CLI_PROJECT" \
   --configuration "$CONFIGURATION" \
   --runtime "$RUNTIME" \
   --self-contained true \
-  -p:PublishSingleFile=false \
-  -p:PublishTrimmed=false \
   --output "$OUTPUT_DIR/publish"
+
+# Drop debug symbols (.dSYM/.pdb/.dbg) and doc XML: Native AOT binaries don't need them.
+find "$OUTPUT_DIR/publish" -maxdepth 1 \( -name '*.dSYM' -o -name '*.pdb' -o -name '*.dbg' -o -name '*.xml' \) -exec rm -rf {} +
 
 # Build the .app bundle
 APP_BUNDLE="$OUTPUT_DIR/${APP_NAME}.app"

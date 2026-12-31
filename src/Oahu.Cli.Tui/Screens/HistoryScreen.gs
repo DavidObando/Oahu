@@ -1,5 +1,6 @@
 package Oahu.Cli.Tui.Screens
 
+import Oahu.Cli.App
 import Oahu.Cli.App.Jobs
 import Oahu.Cli.App.Models
 import Oahu.Cli.Tui.Shell
@@ -85,7 +86,7 @@ class HistoryScreen : ITabScreen {
         }
         if jsonMode && cursor < records.Count {
             let rec = records[cursor]
-            let json = JsonSerializer.Serialize(rec, JsonSerializerOptions{WriteIndented: true})
+            let json = JsonSerializer.Serialize(rec, AtomicFile.TypeInfo[JobRecord](RecordJsonOptions))
             lines.Add(Markup("[$secondary]${Markup.Escape(rec.Title)}[/]"))
             lines.Add(Markup(string.Empty))
             for line in json.Split('\n') {
@@ -260,6 +261,12 @@ class HistoryScreen : ITabScreen {
     }
 
     shared {
+        /// Indented default-named output, as before Native AOT.
+        private let RecordJsonOptions JsonSerializerOptions = JsonSerializerOptions{
+            WriteIndented: true,
+            TypeInfoResolver: CliJsonContext.Default
+        }
+
         private func Truncate(s string, max int32) string -> if s.Length <= max {
             s
         } else {

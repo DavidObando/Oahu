@@ -179,42 +179,42 @@ data class JobSnapshot {
 data class JobRecord {
     prop Id string {
         get;
-        init;
+        set;
     }
 
     prop Asin string {
         get;
-        init;
+        set;
     }
 
     prop Title string {
         get;
-        init;
+        set;
     }
 
     prop TerminalPhase JobPhase {
         get;
-        init;
+        set;
     }
 
     prop StartedAt DateTimeOffset {
         get;
-        init;
+        set;
     }
 
     prop CompletedAt DateTimeOffset {
         get;
-        init;
+        set;
     }
 
     prop ErrorMessage string? {
         get;
-        init;
+        set;
     }
 
     prop ProfileAlias string? {
         get;
-        init;
+        set;
     }
 
     /// Quality requested when the job was submitted. Optional for backwards
@@ -222,6 +222,6 @@ data class JobRecord {
     /// value means "use the current default" on retry.
     prop Quality DownloadQuality? {
         get;
-        init;
+        set;
     }
 }

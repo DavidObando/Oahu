@@ -10,8 +10,10 @@ import Oahu.Cli.Server.Capabilities
 import Oahu.Cli.Server.Tools
 import System
 import System.Collections.Generic
+import System.Globalization
 import System.IO
 import System.Linq
+import Oahu.Cli.Server
 import System.Text.Json
 import System.Threading
 import System.Threading.Tasks
@@ -64,7 +66,7 @@ class HttpEndpoints {
                             await ctx
                                 .Response
                                 .WriteAsync(
-                                "{\"error\":\"forbidden\",\"message\":${JsonSerializer.Serialize(ex.Message)}}"
+                                "{\"error\":\"forbidden\",\"message\":${ServerJsonContext.Serialize(ex.Message)}}"
                             )
                                 .ConfigureAwait(false)
                         }
@@ -140,13 +142,17 @@ class HttpEndpoints {
             )
             v1.MapGet(
                 "/library",
-                (t OahuTools, d ToolDispatcher, filter string?, limit int32?, ct CancellationToken) -> d.InvokeAsync(
-                    "library_list",
-                    CapabilityClass.Safe,
-                    Args(("filter", filter), ("limit", limit)),
-                    () -> t.LibraryListAsync(filter, limit, ct),
-                    principal: "http"
-                )
+                (ctx HttpContext, t OahuTools, d ToolDispatcher, ct CancellationToken) -> {
+                    let filter = OptionalQuery(ctx, "filter")
+                    let limit = OptionalInt32Query(ctx, "limit")
+                    return d.InvokeAsync(
+                        "library_list",
+                        CapabilityClass.Safe,
+                        Args(("filter", filter), ("limit", limit)),
+                        () -> t.LibraryListAsync(filter, limit, ct),
+                        principal: "http"
+                    )
+                }
             )
             v1.MapGet(
                 "/library/{asin}",
@@ -160,13 +166,16 @@ class HttpEndpoints {
             )
             v1.MapPost(
                 "/library/sync",
-                (t OahuTools, d ToolDispatcher, profile string?, ct CancellationToken) -> d.InvokeAsync(
-                    "library_sync",
-                    CapabilityClass.Expensive,
-                    Args(("profile", profile)),
-                    () -> t.LibrarySyncAsync(profile, ct),
-                    principal: "http"
-                )
+                (ctx HttpContext, t OahuTools, d ToolDispatcher, ct CancellationToken) -> {
+                    let profile = OptionalQuery(ctx, "profile")
+                    return d.InvokeAsync(
+                        "library_sync",
+                        CapabilityClass.Expensive,
+                        Args(("profile", profile)),
+                        () -> t.LibrarySyncAsync(profile, ct),
+                        principal: "http"
+                    )
+                }
             )
             v1.MapGet(
                 "/queue",
@@ -212,14 +221,17 @@ class HttpEndpoints {
             )
             v1.MapDelete(
                 "/queue",
-                (t OahuTools, d ToolDispatcher, confirm bool?, ct CancellationToken) -> d.InvokeAsync(
-                    "queue_clear",
-                    CapabilityClass.Destructive,
-                    Args(("confirm", confirm == true)),
-                    () -> t.QueueClearAsync(confirm == true, ct),
-                    confirmed: confirm == true,
-                    principal: "http"
-                )
+                (ctx HttpContext, t OahuTools, d ToolDispatcher, ct CancellationToken) -> {
+                    let confirm = OptionalBoolQuery(ctx, "confirm")
+                    return d.InvokeAsync(
+                        "queue_clear",
+                        CapabilityClass.Destructive,
+                        Args(("confirm", confirm == true)),
+                        () -> t.QueueClearAsync(confirm == true, ct),
+                        confirmed: confirm == true,
+                        principal: "http"
+                    )
+                }
             )
             v1.MapPost(
                 "/jobs",
@@ -330,13 +342,16 @@ class HttpEndpoints {
             )
             v1.MapGet(
                 "/history",
-                (t OahuTools, d ToolDispatcher, limit int32?, ct CancellationToken) -> d.InvokeAsync(
-                    "history_list",
-                    CapabilityClass.Safe,
-                    Args(("limit", limit)),
-                    () -> t.HistoryListAsync(limit, ct),
-                    principal: "http"
-                )
+                (ctx HttpContext, t OahuTools, d ToolDispatcher, ct CancellationToken) -> {
+                    let limit = OptionalInt32Query(ctx, "limit")
+                    return d.InvokeAsync(
+                        "history_list",
+                        CapabilityClass.Safe,
+                        Args(("limit", limit)),
+                        () -> t.HistoryListAsync(limit, ct),
+                        principal: "http"
+                    )
+                }
             )
             v1.MapGet(
                 "/history/{jobId}",
@@ -360,13 +375,16 @@ class HttpEndpoints {
             )
             v1.MapGet(
                 "/config",
-                (t OahuTools, d ToolDispatcher, key string?, ct CancellationToken) -> d.InvokeAsync(
-                    "config_get",
-                    CapabilityClass.Safe,
-                    Args(("key", key)),
-                    () -> t.ConfigGetAsync(key, ct),
-                    principal: "http"
-                )
+                (ctx HttpContext, t OahuTools, d ToolDispatcher, ct CancellationToken) -> {
+                    let key = OptionalQuery(ctx, "key")
+                    return d.InvokeAsync(
+                        "config_get",
+                        CapabilityClass.Safe,
+                        Args(("key", key)),
+                        () -> t.ConfigGetAsync(key, ct),
+                        principal: "http"
+                    )
+                }
             )
             v1.MapPut(
                 "/config/{key}",
@@ -381,13 +399,43 @@ class HttpEndpoints {
         }
 
         private async func WriteSseAsync(ctx HttpContext, evt string, data object, ct CancellationToken) {
-            let json = JsonSerializer.Serialize(data)
+            let json = ServerJsonContext.Serialize(data)
             await ctx.Response.WriteAsync((`event: ` + "$evt" + `
 `), ct).ConfigureAwait(false)
             await ctx.Response.WriteAsync((`data: ` + "$json" + `
 
 `), ct).ConfigureAwait(false)
             await ctx.Response.Body.FlushAsync(ct).ConfigureAwait(false)
+        }
+
+        /// Optional query values are read by hand: the G#-translated minimal-API generator
+        /// asserts non-null (`!!`) on absent optional parameters, turning them into 500s.
+        private func OptionalQuery(ctx HttpContext, name string) string? {
+            let values = ctx.Request.Query[name]
+            return if values.Count > 0 { values.ToString() } else { default(string?) }
+        }
+
+        /// Absent or empty: nil. Unparsable: 400, as the generated binder did.
+        private func OptionalInt32Query(ctx HttpContext, name string) int32? {
+            let raw = OptionalQuery(ctx, name)
+            if string.IsNullOrEmpty(raw) {
+                return nil
+            }
+            if int32.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) {
+                return value
+            }
+            throw BadHttpRequestException("Invalid value for query parameter '$name'.", StatusCodes.Status400BadRequest)
+        }
+
+        private func OptionalBoolQuery(ctx HttpContext, name string) bool? {
+            let raw = OptionalQuery(ctx, name)
+            if string.IsNullOrEmpty(raw) {
+                return nil
+            }
+            if bool.TryParse(raw, out var value) {
+                return value
+            }
+            throw BadHttpRequestException("Invalid value for query parameter '$name'.", StatusCodes.Status400BadRequest)
         }
 
         private func Args(pairs ...(Key string, Value object?)) IReadOnlyDictionary[string, object?] {
@@ -400,19 +448,36 @@ class HttpEndpoints {
     }
 }
 
-internal data class AnonymousType6_D25B56FA8EAF4772(
-    jobId string,
-    asin string,
-    title string,
-    phase string,
-    progress float64?,
-    message string?
-) { }
+internal class AnonymousType6_D25B56FA8EAF4772 {
+    prop jobId string
+    prop asin string
+    prop title string
+    prop phase string
+    prop progress float64?
+    prop message string?
 
-internal data class AnonymousType5_637EA6E856209F0A(
-    jobId string,
-    phase string,
-    progress float64?,
-    message string?,
-    timestamp DateTimeOffset
-) { }
+    init(jobId string, asin string, title string, phase string, progress float64?, message string?) {
+        this.jobId = jobId
+        this.asin = asin
+        this.title = title
+        this.phase = phase
+        this.progress = progress
+        this.message = message
+    }
+}
+
+internal class AnonymousType5_637EA6E856209F0A {
+    prop jobId string
+    prop phase string
+    prop progress float64?
+    prop message string?
+    prop timestamp DateTimeOffset
+
+    init(jobId string, phase string, progress float64?, message string?, timestamp DateTimeOffset) {
+        this.jobId = jobId
+        this.phase = phase
+        this.progress = progress
+        this.message = message
+        this.timestamp = timestamp
+    }
+}

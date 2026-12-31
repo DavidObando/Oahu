@@ -6,12 +6,12 @@ import System
 data class QueueEntry {
     prop Asin string {
         get;
-        init;
+        set;
     }
 
     prop Title string {
         get;
-        init;
+        set;
     }
 
     private var _quality DownloadQuality = DownloadQuality.High
@@ -20,7 +20,7 @@ data class QueueEntry {
         get {
             return _quality
         }
-        init {
+        set {
             _quality = value
         }
     }
@@ -31,7 +31,7 @@ data class QueueEntry {
         get {
             return _addedAt
         }
-        init {
+        set {
             _addedAt = value
         }
     }
@@ -39,6 +39,6 @@ data class QueueEntry {
     /// Free-form profile alias the entry should be downloaded against (null = default profile).
     prop ProfileAlias string? {
         get;
-        init;
+        set;
     }
 }

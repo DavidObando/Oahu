@@ -487,7 +487,7 @@ JSON schemas for `library list`, `queue list`, `history list`, `auth status`, `d
 ## 12. Distribution
 
 - **`dotnet tool install -g Oahu.Cli`** (a `.nupkg` with `<PackAsTool>true</PackAsTool>`).
-- **Self-contained single-file** binaries for `win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64`, `linux-arm64`. Trimmed where possible; AOT is a stretch goal once we audit `Oahu.Core` for reflection.
+- **Native AOT** binaries for `win-x64`, `win-arm64`, `osx-x64`, `osx-arm64`, `linux-x64`, `linux-arm64` (JSON via source-generated contexts; minimal APIs via the request delegate generator).
 - Existing channels:
   - **Homebrew tap** (`DavidObando/oahu`) — add an `oahu-cli` formula alongside the GUI.
   - **WinGet** — add `DavidObando.Oahu.Cli` manifest.

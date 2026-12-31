@@ -6,6 +6,7 @@ import Oahu.Core
 import System
 import System.IO
 import System.Text.Json
+import System.Text.Json.Serialization.Metadata
 import System.Threading
 import System.Threading.Tasks
 
@@ -110,15 +111,22 @@ class UiSettingsStore {
         /// The store in Oahu's settings folder.
         func Default() UiSettingsStore -> UiSettingsStore(System.IO.Path.Combine(ApplEnv.SettingsDirectory, "ui-settings.json"))
 
-        private let Options JsonSerializerOptions = JsonSerializerOptions{WriteIndented: true}
+        private let Options JsonSerializerOptions = JsonSerializerOptions{
+            WriteIndented: true,
+            TypeInfoResolver: PresentationJsonContext.Default
+        }
     }
+
+    private func PreferencesInfo() JsonTypeInfo[UiPreferences] -> cast[JsonTypeInfo[UiPreferences]](
+        Options.GetTypeInfo(typeof(UiPreferences))
+    )
 
     /// Read the file; the defaults when it is missing or unreadable.
     func Load() UiPreferences {
         var loaded UiPreferences? = nil
         try {
             if File.Exists(path) {
-                loaded = JsonSerializer.Deserialize[UiPreferences](File.ReadAllText(path), Options)
+                loaded = JsonSerializer.Deserialize(File.ReadAllText(path), PreferencesInfo())
             }
         } catch (Exception) {
             loaded = nil
@@ -137,7 +145,7 @@ class UiSettingsStore {
             if !string.IsNullOrEmpty(dir) {
                 Directory.CreateDirectory(dir)
             }
-            await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(current, Options))
+            await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(current, PreferencesInfo()))
             File.Move(tmp, path, true)
         } catch (e Exception) {
             failure = e

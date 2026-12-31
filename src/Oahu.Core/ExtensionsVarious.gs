@@ -10,6 +10,7 @@ import System.Net.Http.Headers
 import System.Text
 import System.Text.Encodings.Web
 import System.Text.Json
+import System.Text.Json.Serialization.Metadata
 import System.Text.RegularExpressions
 import System.Threading.Tasks
 import System.Web
@@ -139,7 +140,7 @@ class FileExtensions {
         const HTML string = ".html"
         const TXT string = ".txt"
 
-        async func ReadJsonFileAsync[T](directory string, filenameStub string) T {
+        async func ReadJsonFileAsync[T](directory string, filenameStub string, typeInfo JsonTypeInfo[T]) T {
             var filenameStub = filenameStub
             if filenameStub.IsNullOrWhiteSpace() {
                 filenameStub = typeof(T).Name
@@ -150,10 +151,10 @@ class FileExtensions {
             }
             let filename = Path.GetFileNameWithoutExtension(filenameStub) + ext
             let path = Path.Combine(directory, filename)
-            return await ReadJsonFileAsync[T](path)
+            return await ReadJsonFileAsync(path, typeInfo)
         }
 
-        async func ReadJsonFileAsync[T](path string) T {
+        async func ReadJsonFileAsync[T](path string, typeInfo JsonTypeInfo[T]) T {
             var path = path
             if !File.Exists(path) {
                 let filename = typeof(T).Name + JSON
@@ -167,7 +168,7 @@ class FileExtensions {
                 if json.IsNullOrWhiteSpace() {
                     return default(T)
                 }
-                let result = json.DeserializeJson[T]()
+                let result = json.DeserializeJson(typeInfo)
                 return result
             } catch (Exception) {
                 return default(T)
@@ -241,9 +242,14 @@ func (text string) WriteTempTextFile(filenameStub string? = nil) string {
     return FileExtensions.WriteTempTextFile(text, filenameStub, FileExtensions.TXT)
 }
 
-async func (any object) WriteJsonFileAsync(directory string, filenameStub string? = nil, unique bool = false) string? {
+async func (any object) WriteJsonFileAsync(
+    typeInfo JsonTypeInfo,
+    directory string,
+    filenameStub string? = nil,
+    unique bool = false
+) string? {
     var filenameStub = filenameStub
-    let json string? = any.SerializeToJsonAny()
+    let json string? = any.SerializeToJsonAny(typeInfo)
     if json == nil {
         return nil
     }

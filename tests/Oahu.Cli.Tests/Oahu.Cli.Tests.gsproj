@@ -17,6 +17,7 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Spectre.Console.Testing" />
+    <PackageReference Include="System.Management" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +25,7 @@
     <ProjectReference Include="../../src/Oahu.Cli.App/Oahu.Cli.App.gsproj" />
     <ProjectReference Include="../../src/Oahu.Cli.Tui/Oahu.Cli.Tui.gsproj" />
     <ProjectReference Include="../../src/Oahu.Cli.Server/Oahu.Cli.Server.gsproj" />
+    <ProjectReference Include="../../src/Oahu.Presentation/Oahu.Presentation.gsproj" />
   </ItemGroup>
 
 </Project>
