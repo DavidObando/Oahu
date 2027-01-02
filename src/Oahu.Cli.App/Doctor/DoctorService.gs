@@ -204,7 +204,7 @@ class DoctorService : IDoctorService {
                 let problems = List[string]()
                 if string.IsNullOrWhiteSpace(dl.DownloadDirectory) {
                     problems.Add("DownloadDirectory is empty")
-                } else if !CanWriteToDirectory(dl.DownloadDirectory, out var dlError) {
+                } else if !CanWriteToDirectory(dl.DownloadDirectory!!, out var dlError) {
                     problems.Add("DownloadDirectory '${dl.DownloadDirectory}' is not writable: $dlError")
                 }
                 let ex = settings.ExportSettings
@@ -215,7 +215,7 @@ class DoctorService : IDoctorService {
                 if ex.ExportToAax == true {
                     if string.IsNullOrWhiteSpace(ex.ExportDirectory) {
                         problems.Add("ExportToAax is enabled but ExportDirectory is empty")
-                    } else if !CanWriteToDirectory(ex.ExportDirectory, out var exError) {
+                    } else if !CanWriteToDirectory(ex.ExportDirectory!!, out var exError) {
                         problems.Add("ExportDirectory '${ex.ExportDirectory}' is not writable: $exError")
                     }
                 }

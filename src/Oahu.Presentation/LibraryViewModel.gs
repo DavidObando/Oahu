@@ -248,7 +248,7 @@ class LibraryViewModel : ObservableObject {
 
     func OpenDownloadsFolder() {
         if CanOpenDownloadsFolder {
-            shell.OpenFolder(downloadSettings!!.DownloadDirectory)
+            shell.OpenFolder(downloadSettings!!.DownloadDirectory!!)
         }
     }
 }
