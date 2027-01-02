@@ -23,5 +23,5 @@ class PerJobExportSettings : IExportSettings {
     }
 
     prop ExportToAax bool? -> exportToAaxOverride ?? inner.ExportToAax
-    prop ExportDirectory string -> (exportDirectoryOverride ?? inner.ExportDirectory)
+    prop ExportDirectory string? -> (exportDirectoryOverride ?? inner.ExportDirectory)
 }

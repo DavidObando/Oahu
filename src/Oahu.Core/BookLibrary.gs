@@ -389,7 +389,7 @@ internal class BookLibrary : IBookLibrary {
             (c Conversion) -> c.AccountId == profileId.AccountId && c.Region == profileId.Region
         )
             .ToList()
-        let dnlddir = downloadSettings.DownloadDirectory
+        let dnlddir = downloadSettings.DownloadDirectory ?? string.Empty
         for conv in conversions {
             switch conv.State {
                 case EConversionState.LocalLocked {

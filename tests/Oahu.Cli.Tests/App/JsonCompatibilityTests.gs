@@ -58,6 +58,18 @@ class JsonCompatibilityTests {
     }
 
     @Fact
+    func UserSettings_With_Null_Directories_Preserve_The_Active_Profile() {
+        let json = "{\"DownloadSettings\":{\"DownloadDirectory\":null,\"Profile\":{\"AccountAlias\":\"Test Account\",\"Region\":\"Us\"}},"
+            + "\"ConfigSettings\":{},\"ExportSettings\":{\"ExportToAax\":null,\"ExportDirectory\":null}}"
+        let cli = cast[OahuUserSettings](JsonSerializer.Deserialize(json, CliSettingsJsonContext.UserSettingsInfo)!!)
+        let desktop = cast[UserSettings](JsonSerializer.Deserialize(json, PresentationJsonContext.UserSettingsInfo)!!)
+        Assert.Equal("Test Account", cli.DownloadSettings.Profile?.AccountAlias)
+        Assert.Equal("Us", cli.DownloadSettings.Profile?.Region.ToString())
+        Assert.Equal("Test Account", desktop.DownloadSettings?.Profile?.AccountAlias)
+        Assert.Equal("Us", desktop.DownloadSettings?.Profile?.Region.ToString())
+    }
+
+    @Fact
     func UiPreferences_Match_Reflection_Output() {
         let current = JsonSerializerOptions{WriteIndented: true, TypeInfoResolver: PresentationJsonContext.Default}
         AssertCompatible(

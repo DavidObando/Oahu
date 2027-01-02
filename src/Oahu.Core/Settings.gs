@@ -50,7 +50,7 @@ interface IDownloadSettings : IMultiPartSettings, IAuthorizeSettings {
         get;
     }
 
-    prop DownloadDirectory string {
+    prop DownloadDirectory string? {
         get;
     }
 
@@ -65,7 +65,7 @@ interface IExportSettings {
     }
 
     @ToString(typeof(ToStringConverterPath))
-    prop ExportDirectory string {
+    prop ExportDirectory string? {
         get;
     }
 }
@@ -112,14 +112,14 @@ class DownloadSettings : SettingsBase, IDownloadSettings {
         set -> downloadQuality = value.ToReducedChoices()
     }
 
-    prop DownloadDirectory string
+    prop DownloadDirectory string?
     prop InitialSorting EInitialSorting
     prop Profile ProfileAliasKey?
 }
 
 class ExportSettings : SettingsBase, IExportSettings {
     private var exportToAax bool?
-    private var exportDirectory string
+    private var exportDirectory string?
 
     prop ExportToAax bool? {
         get -> exportToAax
@@ -129,7 +129,7 @@ class ExportSettings : SettingsBase, IExportSettings {
         }
     }
 
-    prop ExportDirectory string {
+    prop ExportDirectory string? {
         get -> exportDirectory
         set {
             exportDirectory = value

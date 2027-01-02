@@ -38,6 +38,6 @@ class PerJobDownloadSettings : IDownloadSettings {
     prop MultiPartDownload bool -> inner.MultiPartDownload
     prop KeepEncryptedFiles bool -> inner.KeepEncryptedFiles
     prop DownloadQuality EDownloadQuality -> quality
-    prop DownloadDirectory string -> inner.DownloadDirectory
+    prop DownloadDirectory string? -> inner.DownloadDirectory
     prop InitialSorting EInitialSorting -> inner.InitialSorting
 }
